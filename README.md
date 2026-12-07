@@ -1,2 +1,2 @@
 # mobile
-Accord Bible - Android &amp; iOS Apps
+AccordBible - Android &amp; iOS Apps
