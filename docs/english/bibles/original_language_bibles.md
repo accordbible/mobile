@@ -84,3 +84,15 @@ Across all five original-language modes:
 With **Reverse Interlinear** on, AHGB shows the `Translation` gloss from `morphology.sqlite` after each Hebrew or Greek word. ARLXX and ARLXX-a show `RefinedTranslation` from `morphologyLXX.sqlite`. The gloss is a superscript. **Larger Interlinear** makes it the same size as the original word, after a space. A word whose gloss is empty, such as אֵת or ὁ, stays plain. AHGB-Int, AHGB-Par, AHGB-Dis, AHGB-Lin, and the Septuagint interlinear and parallel editions are not changed by this switch.
 
 In ARLXX-Par and ARLXX-Par-a, a word marked `cl` and the clause panel with the same number highlight together.
+
+---
+
+## Developer Guide
+
+| Aspect | Implementation |
+| :--- | :--- |
+| **Canonical Names & Aliases** | [bibleOptions.ts](../../../frontend/src/utils/bibleOptions.ts) — `originalBibleOrder`, `lxxBibleOrder`, `renameBible()` (maps legacy `ORB`→`AHGB`, `OIB`→`AHGB-Int`, `OPB`→`AHGB-Par`, `ODB`→`AHGB-Dis`, `OLB`→`AHGB-Lin`, `LXX*`→`ARLXX*`), `septuagintAudioModule()`. |
+| **Mutual Highlighting** | [useOriginalHighlight.ts](../../../frontend/src/composables/useOriginalHighlight.ts) & [lxxHighlight.ts](../../../frontend/src/composables/lxxHighlight.ts). |
+| **Backend Alignment & Glosses** | `go/internal/db/lxx_map.go`, `go/internal/db/reverse_interlinear.go`, `go/internal/db/tooltips.go`. |
+| **RPC Methods** | `GetBibleChapterHTML`, `GetReverseInterlinear`, `GetLXXHebrewPairs`, `GetLXXMappedVerse`, `GetLXXVerseAlign`, `GetTooltipData`. |
+| **Bundled Fonts** | `KoineGreek.ttf`, `sileot.ttf`, `sileotsr.ttf` under `frontend/src/assets/fonts/`. |

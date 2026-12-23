@@ -65,6 +65,8 @@ type App struct {
 	baseDirOverride string
 	remoteCancelMu  sync.Mutex
 	remoteCancel    context.CancelFunc
+	fileSourceMu    sync.Mutex
+	fileSourceMode  string // "remote" (default when remote agent configured) or "local"
 }
 
 func NewApp() *App {
@@ -123,7 +125,7 @@ func (a *App) startup(ctx context.Context) {
 	go a.watchNoteSync()
 }
 
-// AcceptDeepLink opens a biblemate:// link in this window.
+// AcceptDeepLink opens an accordbible:// link in this window.
 func (a *App) AcceptDeepLink(raw string) {
 	link, ok := deeplink.Parse(raw)
 	if !ok {
@@ -144,7 +146,7 @@ func (a *App) AcceptDeepLink(raw string) {
 	}
 }
 
-// AcceptDeepLinkArgs scans process arguments for a BibleMate link.
+// AcceptDeepLinkArgs scans process arguments for an AccordBible link.
 func (a *App) AcceptDeepLinkArgs(args []string) {
 	for _, arg := range args {
 		if deeplink.LooksLike(arg) {
@@ -173,7 +175,7 @@ func (a *App) shutdown(ctx context.Context) {
 	db.CloseAll()
 }
 
-// PrepareLibrary checks ~/biblemate on launch. Missing libraries are
+// PrepareLibrary checks ~/accordbible on launch. Missing libraries are
 // downloaded and libraries GitHub has replaced are upgraded.
 func (a *App) PrepareLibrary() install.Report {
 	return a.runLibrary(install.Request{})
@@ -282,7 +284,7 @@ func (a *App) ListInstallableModules(category string, refresh bool) []install.Mo
 }
 
 // InstallDataModule downloads and extracts a single Bible, Commentary, or Book
-// module on demand into ~/biblemate/data/ (or ~/biblemate/data_custom/ when custom
+// module on demand into ~/accordbible/data/ (or ~/accordbible/data_custom/ when custom
 // is true or automatically resolved from custom catalog), emitting "module-progress".
 func (a *App) InstallDataModule(category, name string, custom bool) (string, error) {
 	req := install.Request{
@@ -574,7 +576,7 @@ func (a *App) lookupDBPath(filename string) string {
 }
 
 // LookupEnglishWord resolves an English word, biblical name, or short phrase
-// against ~/biblemate/data/lookup/english.sqlite.
+// against ~/accordbible/data/lookup/english.sqlite.
 func (a *App) LookupEnglishWord(word string) db.WordNetLookupResult {
 	dbPath := a.lookupDBPath("english.sqlite")
 	res, err := db.LookupEnglishWord(dbPath, word)
@@ -601,8 +603,8 @@ func (a *App) SpeakEnglish(text, accent string) tts.SpeakResult {
 }
 
 // LookupChineseWord resolves a Traditional or Simplified Chinese word/character
-// against ~/biblemate/data/lookup/chinese.sqlite (MOEDict + CC-CEDICT) and
-// biblical names in ~/biblemate/data/lookup/english.sqlite.
+// against ~/accordbible/data/lookup/chinese.sqlite (MOEDict + CC-CEDICT) and
+// biblical names in ~/accordbible/data/lookup/english.sqlite.
 func (a *App) LookupChineseWord(word string) db.ChineseLookupResult {
 	dbPath := a.lookupDBPath("chinese.sqlite")
 	res, err := db.LookupChineseWord(dbPath, word)
@@ -2167,7 +2169,7 @@ func (a *App) ExportNotesZip() (string, error) {
 	if n == 0 {
 		return "", fmt.Errorf("no notes to export")
 	}
-	path := a.uniqueExportPath("biblemate_notes.zip")
+	path := a.uniqueExportPath("accordbible_notes.zip")
 	if err := os.WriteFile(path, buf.Bytes(), 0644); err != nil {
 		return "", err
 	}
@@ -2296,6 +2298,12 @@ func (a *App) StreamAIChat(streamID string, messages []ai.Message) (string, erro
 	return full, err
 }
 
+func (a *App) workspaceDir() string {
+	dir := filepath.Join(a.cfg.UserDir, "agentic-workspace")
+	_ = os.MkdirAll(dir, 0o755)
+	return dir
+}
+
 func (a *App) CancelAIChat() {
 	a.aiClient.Cancel()
 	a.remoteCancelMu.Lock()
@@ -2304,25 +2312,34 @@ func (a *App) CancelAIChat() {
 	if cancel != nil {
 		cancel()
 	}
-	if base, tok := a.hasRemoteAgent(); base != "" {
-		go func() {
-			ctx, c := context.WithTimeout(context.Background(), 5*time.Second)
-			defer c()
-			_, _ = remoteRPC[any](ctx, base, tok, "CancelAIChat")
-		}()
+	if base, tok, ws := a.hasRemoteAgent(); base != "" {
+		go a.remoteCancelChat(base, tok, ws)
 	}
 }
 
 func (a *App) GetWorkspaceBackends() map[string]string {
-	return ai.AvailableWorkspaceBackends(a.cfg.UserDir)
+	if base, tok, ws := a.hasRemoteAgent(); base != "" {
+		ctx, cancel := context.WithTimeout(a.ctx, 8*time.Second)
+		defer cancel()
+		if remote, err := a.remoteGetBackends(ctx, base, tok, ws); err == nil {
+			out := map[string]string{}
+			for _, b := range remote {
+				if b.Available {
+					out[b.ID] = b.Label
+				}
+			}
+			return out
+		}
+	}
+	return ai.AvailableWorkspaceBackends(a.workspaceDir())
 }
 
 func (a *App) GetAgentBackends() []ai.AgentBackend {
 	local := ai.AgentBackends()
-	if base, tok := a.hasRemoteAgent(); base != "" {
+	if base, tok, ws := a.hasRemoteAgent(); base != "" {
 		ctx, cancel := context.WithTimeout(a.ctx, 8*time.Second)
 		defer cancel()
-		if remote, err := remoteRPC[[]ai.AgentBackend](ctx, base, tok, "GetAgentBackends"); err == nil && len(remote) > 0 {
+		if remote, err := a.remoteGetBackends(ctx, base, tok, ws); err == nil && len(remote) > 0 {
 			for i := range local {
 				for _, r := range remote {
 					if r.ID == local[i].ID && r.Available {
@@ -2336,33 +2353,27 @@ func (a *App) GetAgentBackends() []ai.AgentBackend {
 }
 
 func (a *App) GetAgentCatalog(backend string) ai.AgentCatalog {
-	if ai.LookupCLI(backend) == "" {
-		if base, tok := a.hasRemoteAgent(); base != "" {
-			ctx, cancel := context.WithTimeout(a.ctx, 8*time.Second)
-			defer cancel()
-			if cat, err := remoteRPC[ai.AgentCatalog](ctx, base, tok, "GetAgentCatalog", backend); err == nil {
-				return cat
-			}
+	if base, tok, ws := a.hasRemoteAgent(); base != "" {
+		ctx, cancel := context.WithTimeout(a.ctx, 8*time.Second)
+		defer cancel()
+		if cat, err := a.remoteGetCatalog(ctx, base, tok, ws, backend); err == nil {
+			return cat
 		}
 	}
-	return ai.LoadAgentCatalog(a.cfg.UserDir, backend)
+	return ai.LoadAgentCatalog(a.workspaceDir(), backend)
 }
 
 func (a *App) ClearAgentSession(backend string) {
 	a.aiClient.ClearSession(backend)
-	if base, tok := a.hasRemoteAgent(); base != "" {
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			_, _ = remoteRPC[any](ctx, base, tok, "ClearAgentSession", backend)
-		}()
+	if base, tok, ws := a.hasRemoteAgent(); base != "" {
+		go a.remoteClearSession(base, tok, ws, backend)
 	}
 }
 
 // RunAgentLookup answers a workspace slash command from the local database
 // scripts. Direct is false when the text should be sent to a CLI.
 func (a *App) RunAgentLookup(query string) ai.AgentLookup {
-	text, direct, err := a.aiClient.RunLocalRetriever(a.ctx, a.cfg.UserDir, query)
+	text, direct, err := a.aiClient.RunLocalRetriever(a.ctx, a.workspaceDir(), query)
 	if !direct {
 		return ai.AgentLookup{}
 	}
@@ -2387,12 +2398,10 @@ func (a *App) RunAgentLookup(query string) ai.AgentLookup {
 }
 
 func (a *App) StreamWorkspacePrompt(streamID, backend, prompt, persona, skill string) error {
-	if ai.LookupCLI(backend) == "" {
-		if base, tok := a.hasRemoteAgent(); base != "" {
-			return a.streamRemoteAgent(streamID, base, tok, backend, prompt, persona, skill)
-		}
+	if base, tok, ws := a.hasRemoteAgent(); base != "" {
+		return a.streamRemoteAgent(streamID, base, tok, ws, backend, prompt, persona, skill)
 	}
-	err := a.aiClient.StreamWorkspaceCLI(a.ctx, a.cfg.UserDir, backend, prompt, persona, skill, func(kind, content string) {
+	err := a.aiClient.StreamWorkspaceCLI(a.ctx, a.workspaceDir(), backend, prompt, persona, skill, func(kind, content string) {
 		a.emit("workspace:event", map[string]string{
 			"id":      streamID,
 			"kind":    kind,

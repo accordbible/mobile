@@ -1,22 +1,24 @@
 # Treasury of Scripture Knowledge (TSKe)
 
-The **Treasury (TSKe)** tool provides the classic *Treasury of Scripture Knowledge Enhanced*—a phrase-by-phrase cross-reference and topical index for every verse in the Bible.
+Explore the classic **Treasury of Scripture Knowledge (Enhanced)** (`CrossReferencesTool.vue` in `Treasury` mode)—organized phrase-by-phrase with thousands of curated parallel verses, one-tap batch opening in **Verses**, copy, and `.txt` / `.docx` export.
 
 ---
 
-## How It Impacts Bible Study
+## Step-by-Step User Guide
 
-Unlike simple verse-level cross-reference lists, **TSKe** breaks each verse down into **individual phrases and key words**, linking each phrase to parallel passages, biblical people, places, and Strong's numbers. This makes it indispensable for:
-- **Sermon & Lesson Preparation**: Find supporting verses for each specific clause in a passage.
-- **Word & Concept Tracing**: Follow how a specific biblical phrase is used across Genesis, the Psalms, the Prophets, and the Epistles.
+1. **Open Treasury**:
+   - **Left Drawer → Study Tools → Treasury**, or
+   - **Verse Context Menu → Treasury** on any verse.
+2. **Browse Phrase-by-Phrase References**: Read each phrase of the verse paired with its linked Scripture citations. Tap any reference to open it in Area 1.
+3. **Open All Cited Verses Together**: Tap **Open References in Verses (`open_in_new`)** (shows the total reference count) to read every cited verse side by side in a single view.
+4. **Copy or Export**: Use **Copy (`content_copy`)**, **Download (`download`)** for `.txt`, or **DOCX (`description`)** for a formatted Word document.
 
 ---
 
-## How to Use It
+## Developer Guide
 
-1. **Open**: Select **Treasury** from the Left Drawer, Tool Tab `+`, or a verse's **Context Menu**.
-2. **Navigate**: Enter any verse reference (e.g. `Psalm 23:1` or `Romans 8:28`), or enable **Sync** to update automatically as you click verses in the Bible pane.
-3. **Follow Interactive Links**:
-   - **Verse Links**: Click any Scripture reference to open it in the Bible pane.
-   - **Person / Place / Strong's Links**: Click embedded character, location, or Strong's links to open the corresponding dictionary, encyclopedia, or lexicon entry.
-4. **Copy & Export**: Copy or export the TSKe entry as **`.txt`** or **`.docx`**.
+| Aspect | Implementation |
+| :--- | :--- |
+| **Component** | [CrossReferencesTool.vue](../../../frontend/src/components/tools/CrossReferencesTool.vue) (renders TSKe mode when `tab.title === 'Treasury'`) |
+| **Backend RPCs** | `GetTSKE(b, c, v int) string`, `GetTreasury(query string) string`, `ExportTXT`, `ExportDOCX` |
+| **Store Integration** | Opens all cited references in Area 2 `Verses` tab via `store.openInArea2(...)`. |

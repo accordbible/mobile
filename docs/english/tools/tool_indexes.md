@@ -1,31 +1,32 @@
-# Indexes & Vocabulary (`Book`, `Chapter`, and `Verse` Indexes)
+# Book, Chapter & Verse Indexes
 
-The **Index** tools aggregate every biblical entity, theme, geographic site, and vocabulary item connected to a **Book**, **Chapter**, or **Verse**—giving you an instant scholarly dashboard for any scope.
-
----
-
-## How It Impacts Bible Study
-
-Instead of manually checking five separate dictionaries and maps for a passage, **Indexes** bring all relevant background data into one place:
-- **Who is mentioned?** See all biblical characters in the passage and explore their **People Relationship Graph**.
-- **Where does it happen?** View **Chapter Maps** plotting every location mentioned in the chapter.
-- **What vocabulary is unique?** Spot rare words and *hapax legomena* (`1x` words appearing only once in the entire Bible) alongside translation vocabulary frequencies.
+Discover every **person, place, topic, theme, clause, and vocabulary item** connected to the current book, chapter, or verse—powered by **Scope Index** (`ScopeIndexTool.vue`). Filter chips live, expand an inline **Leaflet map** of all places in scope, and export a formatted **Study Sheet**.
 
 ---
 
-## The Three Scope Levels
+## Step-by-Step User Guide
 
-### 1. Book Indexes (`BookIndex`, `collections_bookmark` icon)
-- Summarizes people, places, topics, and **Book Vocabulary** (both original-language Hebrew/Greek words and translation words) across an entire biblical book.
-- Includes frequency badges highlighting **`1x` (hapax legomena)** and **`2-3x` (rare words)**—an invaluable aid for word-study and authorship/style research.
-- Bottom **Book Tools** quick bar links directly to *Bible Timelines*, all 10 *Book Analysis* sections, *Book Study*, and *Book Note*.
+1. **Open Any Index Scope**:
+   - **Book Indexes**: Left Drawer → **Study Tools → Book Indexes** (or **Bible Reader → Book Tools → Book Indexes**).
+   - **Chapter Indexes**: Left Drawer → **Study Tools → Chapter Indexes** (or **Chapter Tools → Chapter Indexes**).
+   - **Verse Indexes**: Left Drawer → **Study Tools → Verse Indexes** (or **Verse Context Menu → Verse Indexes**).
+2. **Navigate & Filter**:
+   - Use **Previous (`chevron_left`)** / **Next (`chevron_right`)** or type a passage and tap **Search (`search`)**.
+   - Type into **Type to filter** to narrow down chips across sections instantly.
+3. **Explore Categories**:
+   - Tap any collapsible section header to lazy-load its chips (people, locations, topics, themes, vocabulary, etc.).
+   - Tap a chip to inspect its article or jump to related passages.
+4. **Built-in Map & Study Sheet Export**:
+   - Expand the **Map (`map`)** section at the top to view pins for every location in the book/chapter directly inline—or tap the toolbar **Map (`map`)** icon to send them to [Bible Maps](tool_maps.md).
+   - Tap **Download (`download`)** to **Copy** or export the complete **Study Sheet**.
 
-### 2. Chapter Indexes (`ChapterIndex`, `list_alt` icon)
-- Displays people, locations, topics, and cross-tool links for the active chapter.
-- Includes an interactive **Chapter Map** showing geographic locations mentioned in the chapter and a **People Relationship Graph** for characters present.
-- Lists **Chapter Vocabulary** (original and translation) with `1x` and `2-3x` rarity badges.
-- Bottom **Chapter Tools** quick bar links directly to *Bible Audio*, *Bible Podcast*, *Chapter Comparison*, *Chapter Summary*, *Chapter Map*, *Chapter Journey*, *Chapter Study*, and *Chapter Note*.
+---
 
-### 3. Verse Indexes (`Indexes`, `format_list_numbered` icon)
-- Shows all study links tied to a single verse: characters, locations, topics, promises, parallels, and direct jumps via the bottom **Verse Tools** bar (*Bible Audio*, *Cross-references*, *Treasury*, *Commentary*, *Journey*, *Morphology*, *Verse Comparison*, *Verse Deep Dive*, and *Verse Note*).
-- Clicking any person, place, topic, or word opens the corresponding Reference Search tool directly.
+## Developer Guide
+
+| Aspect | Implementation |
+| :--- | :--- |
+| **Component** | [ScopeIndexTool.vue](../../../frontend/src/components/tools/ScopeIndexTool.vue) (899 lines, handles `BookIndex`, `ChapterIndex`, and `Indexes`) |
+| **Backend RPCs** | `GetScopeIndex(b, c)`, `GetScopeIndexSection(b, c, section)`, `GetScopeVocabulary(b, c, bible)`, `GetIndexes(b, c, v)`, `GetIndexSection(b, c, v, section)`, `GetVerseIndexSection(b, c, v, section)`, `GetLocationPoints(paths)` |
+| **Backend Files** | `go/internal/db/index_search.go`, `go/internal/db/vocabulary.go` |
+| **Lazy Loading** | Sections load on demand when expanded (`sectionOpen[key]` / `sectionLoaded[key]`) so mobile memory stays light. |

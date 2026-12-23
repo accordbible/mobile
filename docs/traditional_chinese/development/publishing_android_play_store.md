@@ -23,14 +23,14 @@ Google Play 採用 **Play 應用程式簽署（Play App Signing）**，由 Googl
 ```bash
 mkdir -p ~/.android-keystores
 keytool -genkeypair -v \
-  -keystore ~/.android-keystores/biblemate-upload.jks \
-  -alias biblemate-upload \
+  -keystore ~/.android-keystores/accordbible-upload.jks \
+  -alias accordbible-upload \
   -keyalg RSA \
   -keysize 2048 \
   -validity 10000
 ```
 
-請將 `~/.android-keystores/biblemate-upload.jks` 與密碼妥善備份至安全的密碼管理工具。若遺失金鑰庫，必須向 Google Play Console 支援申請重設上傳金鑰。
+請將 `~/.android-keystores/accordbible-upload.jks` 與密碼妥善備份至安全的密碼管理工具。若遺失金鑰庫，必須向 Google Play Console 支援申請重設上傳金鑰。
 
 ---
 
@@ -39,9 +39,9 @@ keytool -genkeypair -v \
 建立 `frontend/android/keystore.properties`（切勿提交至 git）：
 
 ```properties
-storeFile=/Users/<your-user>/.android-keystores/biblemate-upload.jks
+storeFile=/Users/<your-user>/.android-keystores/accordbible-upload.jks
 storePassword=YOUR_KEYSTORE_PASSWORD
-keyAlias=biblemate-upload
+keyAlias=accordbible-upload
 keyPassword=YOUR_KEY_PASSWORD
 ```
 
@@ -146,8 +146,8 @@ frontend/android/app/build/outputs/bundle/release/app-release.aab
 bundletool build-apks \
   --bundle=frontend/android/app/build/outputs/bundle/release/app-release.aab \
   --output=app-release.apks \
-  --ks="$HOME/.android-keystores/biblemate-upload.jks" \
-  --ks-key-alias=biblemate-upload
+  --ks="$HOME/.android-keystores/accordbible-upload.jks" \
+  --ks-key-alias=accordbible-upload
 
 bundletool install-apks --apks=app-release.apks
 ```

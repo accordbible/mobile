@@ -1,30 +1,29 @@
 # Cross-References
 
-The **Cross-References** tool lets Scripture interpret Scripture by surfacing related passages across the Old and New Testaments—complete with interactive distribution charts.
+Trace Scripture interpreting Scripture with **Cross-References** (`CrossReferencesTool.vue`), featuring passage search, OT/NT/Apocrypha match counts, interactive **distribution bar charts** with one-tap book filtering, PNG chart export, and multi-format export.
 
 ---
 
-## How It Impacts Bible Study
+## Step-by-Step User Guide
 
-One of the foundational principles of biblical interpretation is comparing Scripture with Scripture:
-- **See NT Fulfillment of OT Promises**: Instantly spot Old Testament quotations and allusions behind New Testament verses.
-- **Trace Thematic Connections**: Discover where else in the canon a metaphor, covenant promise, or theological argument appears.
-- **Visualize Canonical Spread**: The built-in bar chart shows at a glance which biblical books and chapters echo your current passage most heavily.
-
----
-
-## How to Use It
-
-1. **Open**: Select **Cross-references** from the Left Drawer, Tool Tab `+`, or click **Cross-references** in any verse's **Context Menu**.
-2. **Enter or Sync a Verse**: Type a verse reference (e.g. `John 3:16`) or let **Sync** follow your active Bible verse.
-3. **Filter Results**: Type in the filter box to narrow cross-references by book name, keyword, or verse text.
-4. **Load All**: By default, results are capped for speed; click **Load All** if a verse has a large number of cross-references.
+1. **Open Cross-References**:
+   - **Left Drawer → Study Tools → Cross-references**, or
+   - **Verse Context Menu → Cross-references** on any verse.
+2. **Search or Sync**: With **Sync** on, Area 1 verse changes update cross-references automatically. Or enter any reference with book autocomplete (tap **History `history`** / **Arrow Up** to recall your last query).
+3. **Visualize the Distribution Chart**:
+   - Tap **Distribution (`bar_chart`)** to toggle a chart showing where cross-references cluster across the Bible.
+   - Review the compact summary counters (`OT · NT · Apocrypha · total`).
+   - **Tap a bar** to filter results to that single book; tap **Reset Filter (`filter_alt_off`)** to restore all hits.
+   - Tap **Image (`image`)** to save/share the chart as a PNG.
+4. **Export**: Tap **Download (`download`)** to copy or export cross-references offline.
 
 ---
 
-## Key Features
+## Developer Guide
 
-- **ScrollMapper Expansion**: Shows full verse text (rendered in your active Bible translation) alongside each cross-reference so you can read them without switching away.
-- **Book & Chapter Distribution Bar Charts**: Toggle the distribution chart to see which books/chapters contain the most cross-references, and export the chart directly as a **`.png`** image.
-- **Clickable References**: Click any cross-reference to jump to that passage in the Bible pane.
-- **Exports**: Export cross-references cleanly as **`.txt`**, **`.docx`**, or **`.xlsx`** (Excel spreadsheet).
+| Aspect | Implementation |
+| :--- | :--- |
+| **Component** | [CrossReferencesTool.vue](../../../frontend/src/components/tools/CrossReferencesTool.vue) (550 lines, shared with [Treasury / TSKe](tool_treasury.md)) |
+| **Backend RPCs** | `GetXrefs(bible, b, c, v, query)`, `GetXrefsAll(...)`, `GetCRBooks()` |
+| **Chart Export** | [chartImage.ts](../../../frontend/src/utils/chartImage.ts) + `SavePNG` |
+| **Backend Tests** | `go/internal/db/xref_integration_test.go`, `go/internal/staticdata/cr_books_test.go` |

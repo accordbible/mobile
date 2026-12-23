@@ -53,7 +53,7 @@ Step-by-step instructions to build, install, and troubleshoot **AccordBible** on
 
 ## 3. Build & Sideload the APK
 
-From the repository root (`/Users/admin/dev/biblematemobile`):
+From the repository root (`/Users/admin/dev/mobile`):
 
 ```bash
 ./scripts/build_android_apk.sh
@@ -70,17 +70,17 @@ ADB=/opt/homebrew/share/android-commandlinetools/platform-tools/adb
 $ADB install -r frontend/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### Adding AccordBible Data & Custom Files via File Manager (`Documents/biblemate`)
+### Adding AccordBible Data & Custom Files via File Manager (`Documents/accordbible`)
 
-When `MANAGE_EXTERNAL_STORAGE` is granted, AccordBible reads directly from `/storage/emulated/0/Documents/biblemate`:
+When `MANAGE_EXTERNAL_STORAGE` is granted, AccordBible reads directly from `/storage/emulated/0/Documents/accordbible`:
 1. Grant all-files access once via `adb` (or on the phone under **Settings → Apps → AccordBible → Permissions / All files access**):
    ```bash
    $ADB shell appops set org.accordbible.mobile MANAGE_EXTERNAL_STORAGE allow
    ```
 2. Using your Android **Files** app (or USB File Transfer from your computer), copy files into:
-   - `Documents/biblemate/data/` *(main Bibles, commentaries, lexicons, audio, etc.)*
-   - `Documents/biblemate/data_custom/` *(custom `.bible`, `.clause`, `.book`, `tagged_translations.sqlite`, etc.)*
-   - `Documents/biblemate/notes/` *(Markdown notes)*
+   - `Documents/accordbible/data/` *(main Bibles, commentaries, lexicons, audio, etc.)*
+   - `Documents/accordbible/data_custom/` *(custom `.bible`, `.clause`, `.book`, `tagged_translations.sqlite`, etc.)*
+   - `Documents/accordbible/notes/` *(Markdown notes)*
 3. Restart the app (or tap **Rescan** in Settings) to load the newly added files.
 
 ### Launch or Reload the App
@@ -102,5 +102,5 @@ When `MANAGE_EXTERNAL_STORAGE` is granted, AccordBible reads directly from `/sto
 | **Gradle error: `Cannot find a Java installation ... languageVersion=21`** | Capacitor 7 requires Java 21. | Install `openjdk@21` and export `JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`. |
 | **Manifest merger error: `minSdkVersion 23 cannot be smaller than 26`** | `accordbible.aar` is built with `-androidapi 26`. | Keep `minSdkVersion = 26` in `frontend/android/variables.gradle`. |
 | **`adb devices` shows `unauthorized` or empty** | USB debugging prompt not accepted or cable is charge-only. | Unlock phone, accept RSA fingerprint prompt, or switch USB mode to **File Transfer**. |
-| **App doesn't see `Documents/biblemate` data** | Scoped Storage blocks `/storage/emulated/0/Documents/biblemate` without `MANAGE_EXTERNAL_STORAGE`. | Run `adb shell appops set org.accordbible.mobile MANAGE_EXTERNAL_STORAGE allow` or enable **Allow access to manage all files** in Android App Info. |
+| **App doesn't see `Documents/accordbible` data** | Scoped Storage blocks `/storage/emulated/0/Documents/accordbible` without `MANAGE_EXTERNAL_STORAGE`. | Run `adb shell appops set org.accordbible.mobile MANAGE_EXTERNAL_STORAGE allow` or enable **Allow access to manage all files** in Android App Info. |
 | **Inspecting live app/WebView logs** | Debugging startup or JS/Go issues. | Run `adb logcat -s Capacitor:V AccordBibleCore:V AndroidRuntime:E chromium:V`. |

@@ -49,10 +49,17 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-t
 ### 1. Build Go Core Libraries
 ```bash
 # Android AAR (16 KB page-size aligned for Android 15+)
-./scripts/build_go_mobile.sh android
+cd go
+CGO_LDFLAGS="-Wl,-z,max-page-size=16384" gomobile bind \
+  -target=android -androidapi 26 \
+  -o ../frontend/android/app/libs/accordbible.aar \
+  ./mobilecore
 
 # iOS XCFramework (macOS with Xcode installed)
-./scripts/build_go_mobile.sh ios
+gomobile bind \
+  -target=ios \
+  -o ../ios_template/Mobilecore.xcframework \
+  ./mobilecore
 ```
 
 ### 2. Build Frontend & Sync Capacitor
@@ -96,4 +103,7 @@ If you want to share the app directly with testers or friends without publishing
 - **Supported Android versions:** `minSdkVersion = 26` (Android 8.0) to `targetSdkVersion = 36` (Android 16), packaged with all four ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).
 - **16 KB page-size support:** `libgojni.so` is compiled with `-Wl,-z,max-page-size=16384`, so the same APK runs on both 4 KB page-size devices (pre-Android 15/16) and 16 KB page-size Android 15/16 devices.
 - **First-launch download:** On first launch (`check_library_on_launch` enabled by default), the app calls `PrepareLibrary()` and downloads missing libraries from GitHub (requiring an internet connection).
-- **Default storage path:** On a fresh device without `Documents/biblemate`, data is downloaded to app-private storage (`/data/user/0/org.accordbible.mobile/files/biblemate`, i.e., `getContext().getFilesDir()/biblemate`). If `/storage/emulated/0/Documents/biblemate` already exists and is readable, the app uses that folder instead.
+- **Default storage path:**
+  - **Release (Google Play) builds:** Always uses app-private storage (`getContext().getFilesDir()/accordbible`, typically `/data/user/0/org.accordbible.mobile/files/accordbible`).
+  - **Debug builds:** Checks `/storage/emulated/0/Documents/accordbible` first (requesting All Files Access on Android 11+ if the folder exists); otherwise falls back to app-private `files/accordbible`.
+  - **iOS / iPadOS:** Uses app `Documents/accordbible`, exposed in the Apple **Files** app.

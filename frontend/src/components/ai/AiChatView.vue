@@ -104,6 +104,20 @@
     <div v-if="filesOpen" ref="fileTreeRef" class="bm-file-tree column no-wrap" @click.stop>
       <div class="row items-center q-px-sm q-py-xs">
         <div class="text-caption text-weight-bold col">{{ store.t('Saved studies') }}</div>
+        <q-btn
+          v-if="fileSource.remoteConfigured"
+          flat
+          dense
+          no-caps
+          size="xs"
+          :color="fileSource.mode === 'remote' ? 'primary' : 'grey-7'"
+          :icon="fileSource.mode === 'remote' ? 'cloud_done' : 'smartphone'"
+          :label="fileSource.mode === 'remote' ? store.t('Remote') : store.t('Local')"
+          class="q-mr-xs"
+          @click="toggleFileSource"
+        >
+          <q-tooltip>{{ fileSource.mode === 'remote' ? store.t('Browsing remote agent workspace (tap for local)') : store.t('Browsing local files (tap for remote)') }}</q-tooltip>
+        </q-btn>
         <q-btn flat dense round icon="cloud" size="sm" :title="driveMessage" @click="driveAction">
           <q-tooltip>{{ driveMessage }}</q-tooltip>
         </q-btn>
@@ -1234,8 +1248,42 @@ function toggleFiles() {
   if (filesOpen.value) void loadFiles()
 }
 
+const fileSource = ref<{ remoteConfigured: boolean; mode: 'remote' | 'local'; workspace?: string }>({
+  remoteConfigured: false,
+  mode: 'local',
+})
+
 async function loadFiles() {
+  try {
+    const src = await callGo<{ remoteConfigured?: boolean; mode?: string; workspace?: string }>('GetWorkspaceFileSource')
+    if (src) {
+      fileSource.value = {
+        remoteConfigured: !!src.remoteConfigured,
+        mode: src.mode === 'remote' ? 'remote' : 'local',
+        workspace: src.workspace || '',
+      }
+    }
+  } catch {
+    // ignore
+  }
   fileNodes.value = (await callGo<WorkspaceNode[]>('ListWorkspaceFiles')) || []
+}
+
+async function toggleFileSource() {
+  const next = fileSource.value.mode === 'remote' ? 'local' : 'remote'
+  try {
+    const src = await callGo<{ remoteConfigured?: boolean; mode?: string; workspace?: string }>('SetWorkspaceFileSource', next)
+    if (src) {
+      fileSource.value = {
+        remoteConfigured: !!src.remoteConfigured,
+        mode: src.mode === 'remote' ? 'remote' : 'local',
+        workspace: src.workspace || '',
+      }
+    }
+  } catch {
+    // ignore
+  }
+  await loadFiles()
 }
 
 function findNode(nodes: WorkspaceNode[], id: string): WorkspaceNode | null {
@@ -1267,7 +1315,8 @@ function canManageFile(id: string) {
   if (lower === 'readme.md' || lower.endsWith('/readme.md')) return false
   if (lower === 'docs' || lower.startsWith('docs/')) return false
   if (lower === 'images/timelines' || lower.startsWith('images/timelines/')) return false
-  return ['biblemate/', 'bibles/', 'export/', 'images/', 'notes/'].some((r) => lower.startsWith(r) && lower.length > r.length)
+  if (fileSource.value.remoteConfigured && fileSource.value.mode === 'remote') return true
+  return ['studies/', 'biblemate/', 'bibles/', 'export/', 'images/', 'notes/'].some((r) => lower.startsWith(r) && lower.length > r.length)
 }
 
 function createNoteFile() {

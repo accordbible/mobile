@@ -1,67 +1,184 @@
-# Data Access, Bindings & Extending
+# Data, RPC & HTTP API Reference
+
+Complete reference for the Go backend API exposed by `go/server.go`, `go/app.go`, `go/mobile_runtime.go`, `go/journey_map.go`, and `go/workspace_files.go`.
 
 ---
 
-## SQLite Pool & In-Memory Lookups (`internal/db/`)
+## 1. HTTP & WebSocket Endpoints (`go/server.go`)
 
-- `internal/db/pool.go` manages concurrent read access to `.bible`, `.commentary`, `.lexicon`, `.book`, `.clause`, `morphology.sqlite`, `images.sqlite`, and `vectors/*.db` under `~/accordbible/data/` and `~/accordbible/data_custom/`.
-- `internal/db/tooltips.go` provides sub-2ms in-memory lookups for Hebrew/Greek word morphology and Strong's lexicons.
-- `internal/db/vectors.go` performs cosine similarity ranking against local vector embeddings when Semantic Search is used.
-
----
-
-## Wails Bindings (`app.go`)
-
-Every exported method on `*App` in `app.go` (plus `app_update.go`, `journey_map.go`, `playlist.go`, `workspace_files.go`) is bound to the frontend by Wails (`frontend/wailsjs/go/main/App`).
-> [!NOTE]
-> `main.go` calls `keepWailsMethods()` so Go's linker retains reflection-called `App` methods.
-
-Key method groups:
-- **Settings & Resources**: `GetSettings`, `SaveSettings`, `GetResources`, `RescanResources`, `GetTranslations`
-- **Bibles & Search**: `GetBibleChapterHTML`, `GetBibleChapterVerses`, `CompareVerse`, `SearchBible`, `SearchBibleAll`, `GetTooltipData`
-- **Study Tools**: `GetCommentary`, `GetCommentarySpan`, `GetMorphology`, `GetXrefs`, `GetTSKE`, `GetChapterIndexes`, `GetBookIndexes`, etc.
-- **Notes & Exports**: `GetNote`, `SaveNote`, `GetNotepad`, `SaveNotepad`, `ConnectGoogleDrive`, `SyncNotesNow`, `ExportTXT`, `ExportDOCX`, `ExportXLSX`, `SavePNG`
-- **Agents**: `GetAgentBackends`, `GetAgentCatalog`, `StreamWorkspacePrompt`, `RunAgentLookup`
-
----
-
-## Query Engine (`internal/api/query_engine.go`)
-
-The triple-colon query engine powers both the **Quick Search** bar and the optional **Local HTTP API** (`/api/data`, `/api`). It parses `keyword:::options:::query` strings and dispatches to the same `internal/db` and `internal/parser` functions used by the GUI.
-
----
-
-## Adding a New Study Tool
-
-1. **Backend**: Add the query function in `internal/db/` and expose an `*App` method in `app.go` (and optionally a `case` in `internal/api/query_engine.go`).
-2. **Frontend Component**: Create a Vue component under `frontend/src/components/tools/` (accepting the active tab prop and reacting to `store.currentBook/Chapter/Verse` when synced).
-3. **Register Tool**: Add the tool ID and label to `frontend/src/utils/toolMenu.ts` (`toolOptions`, `toolLabel`) and wire it in `App.vue` / `MultiTool.vue`.
-4. **Localization**: Add English, Traditional Chinese (`tc`), and Simplified Chinese (`sc`) strings to `internal/i18n/translations_data.json`.
-
----
-
-## Dynamic Audio Catalogs & Custom Data (`internal/install/`)
-
-- **Public Audio Catalog (`audio_catalog.json`)**: Hosted at the root of `accordbible/data` (`audio` array of `{ label, module, repo, folder }`). `RefreshPublicAudioCatalog` fetches it at runtime and caches it at `data/.audio_catalog.json` (falling back to the built-in `audioCatalog` slice when offline), allowing new or updated public audio repositories without releasing a new app binary.
-- **Private `data_custom` & Custom Audio (`custom_catalog.json`)**: Hosted in `accordbible/data_custom` and accessed with an optional read-only GitHub Fine-grained PAT (`developer_data_token`, `Contents: Read-only`) scoped via `install.WithToken(ctx, token)`.
-  - `VerifyDeveloperDataToken` (`VerifyCustomAccess`) validates repository access with a 5-minute in-memory cache; cross-host redirects strip the `Authorization` header automatically.
-  - `syncCustomData` performs SHA-tracked incremental sync against `data_custom/.manifest.json` with a pre-download storage space check, and caches `custom_catalog.json` at `data_custom/.custom_catalog.json`.
-  - Downloaded private audio modules are placed under `data_custom/audio/bibles/<module>/<folder>` and merged into `ListBibleAudio`, `ResolveBibleAudioLabel`, `EstimateBibleAudio`, and `InstallBibleAudio` only when the token is verified.
-
-### Creating a Fine-Grained PAT for `data_custom` (Step-by-Step)
-
-A single **Fine-grained Personal Access Token (PAT)** (recommended over Classic PAT) grants read-only access to both `accordbible/data_custom` and every private custom audio repository under the organization:
-
-1. Sign in to GitHub with an account that is a member of the `accordbible` organization (with read access to the private repositories).
-2. Open **Settings → Developer settings → Personal access tokens → Fine-grained tokens** (`https://github.com/settings/personal-access-tokens/new`) and click **Generate new token**.
-3. Enter a **Token name** (e.g. `AccordBible data_custom read-only`) and choose an **Expiration**.
-4. Under **Resource owner**, select **`accordbible`** (the organization).
-5. Under **Repository access**, select **All repositories** (recommended so the same token covers `data_custom` and all separate private audio repos) — or choose **Only select repositories** and pick `data_custom` plus the audio repositories you need.
-6. Expand **Permissions → Repository permissions** and set:
-   - **Contents**: **Read-only**
-   - **Metadata**: **Read-only** *(auto-selected)*
-7. Click **Generate token** and copy the generated token (`github_pat_...`).
-8. In AccordBible, open **Settings → Data → Developer Data Token**, paste the token, and leave the field (or save settings). The app verifies access automatically; once verified, **Check for data updates** and **More Audio** will include `data_custom` and private audio repositories.
+| Route | Method | Description |
+| :--- | :--- | :--- |
+| `/health` | `GET` | Liveness check returning `{ ok, userDir, dataDir, mediaBaseURL }`. Always unauthenticated. |
+| `/rpc/<Method>` | `POST` | Invokes any exported method on `*App` via reflection. Body: `{ "args": [...] }` or `[...]`. Response: `{ "result": ... }` or `{ "error": "..." }`. |
+| `/events` | `WS` | WebSocket stream emitting `{ "event": "<name>", "args": [...] }` frames. |
+| `/api/data?query=...&language=...` | `GET` | Executes a triple-colon query via `internal/api/query_engine.go`. Also accepts `?q=...`. |
+| `/exports/<filename>` | `GET` | Downloads a generated export file from `<UserDir>/exports/` with `Content-Disposition: attachment`. |
+| `/print/<token>` | `GET` | Serves transient HTML generated by `PrintHTML`. |
+| `/maptile/...` | `GET` | Serves offline/cached map tiles (`go/map_tiles.go`). |
+| `/dbimage/<table>/<id>` | `GET` | Streams binary image blobs from `data/images.sqlite` with auto-detected `Content-Type`. |
+| `/ahb_audio/...`, `/agnt_audio/...`, `/bhs5_audio/...`, `/ognt_audio/...`, `/arlxx_audio/...`, `/arlxx_a_audio/...`, `/lxx_audio/...`, `/lxx_a_audio/...` | `GET` | Word/chapter audio files under `data/audio/bibles/<MODULE>/default/`. |
+| `/audio/<module>/<path>` | `GET` | General Bible audio streaming (checks built-in original modules, `cfg.Audio`, and `cfg.AudioCustom`). |
+| `/podcast/<name>/<path>` | `GET` | Streams podcast audio files from `cfg.Podcasts`. |
+| `/timelines/<path>` | `GET` | Serves timeline image/HTML assets from `data/books/Timelines/`. |
+| `/bookmedia/<path>` | `GET` | Serves images/media referenced inside reference books (`data/books/` and `data_custom/books/`). |
 
 > [!NOTE]
-> Organization administrators must allow Fine-grained PATs under **Organization Settings → Personal access tokens → Settings**. Removing a member from the organization immediately revokes their token's access to future downloads.
+> When `ACCORDBIBLE_SERVER_TOKEN` (or legacy `BIBLEMATE_SERVER_TOKEN`) is set, all endpoints except `/health` require either `Authorization: Bearer <token>` or `?token=<token>`.
+
+### Blocked RPC Methods
+The following methods on `*App` are intentionally blocked from `/rpc/*` for safety:
+`StartupWithBaseDir`, `Shutdown`, `SubscribeEvents`, `SetMediaBaseURL`.
+
+---
+
+## 2. RPC Method Catalog (`POST /rpc/<Method>`)
+
+### App Lifecycle, Settings & Resources
+| Method | Description |
+| :--- | :--- |
+| `GetMediaBaseURL()` | Returns the active loopback base URL (e.g., `http://127.0.0.1:54321`). |
+| `GetSettings()` / `DefaultSettings()` / `SaveSettings(s)` | Loads, resets, and persists `config.UserSettings`. |
+| `GetResources()` / `RescanResources()` | Lists installed Bibles, commentaries, lexicons, books, dictionaries, encyclopedias, audio, and podcasts. |
+| `GetTranslations()` | Returns `i18n.TranslationBundle` (`eng`, `tc`, `sc`). |
+| `GetHighlightPalette()` | Returns configured verse highlight styles. |
+| `GetBooksData()` | Returns book abbreviations (multi-language), chapter counts, and verse counts. |
+| `EncodeQR(text)` | Encodes text as a QR image payload (`go-qrcode`). |
+| `CheckAppUpdate()` / `ApplyAppUpdate()` | Mobile stubs (returns `{ available: false, state: "current" }`; updates happen via store/APK/IPA). |
+
+### Deep Links & Native Triggers
+| Method | Description |
+| :--- | :--- |
+| `AcceptDeepLink(raw)` / `AcceptDeepLinkArgs(args)` | Parses and queues an `accordbible://` deep link. |
+| `TakePendingDeepLink()` | Pops the next pending `*deeplink.Link` for the frontend router. |
+| `SetFullscreen(on)` | Emits `mobile:fullscreen` to toggle status bar / fullscreen mode. |
+| `OpenExternalURL(url)` | Emits `mobile:open-url` to open in native browser / tab. |
+| `PrintHTML(html)` | Stores HTML under a token and emits a printable URL (`/print/<token>`). |
+
+### Library Setup, Modules & Audio Downloads
+| Method | Description |
+| :--- | :--- |
+| `PrepareLibrary()` | Downloads/verifies core required library data from GitHub. |
+| `VerifyDeveloperDataToken(token)` | Verifies optional read-only GitHub Fine-grained PAT for `data_custom` and private audio repos (5-minute cache). |
+| `ListInstallableModules(category, refresh)` | Lists downloadable modules for a given category (`bibles`, `commentaries`, `lexicons`, etc.). |
+| `InstallDataModule(category, name, custom)` | Downloads and extracts a single module. |
+| `DeleteDataModule(category, name, custom)` | Removes a module and returns freed bytes. |
+| `ListBibleAudio()` / `ResolveBibleAudioLabel(bible)` | Lists available public (and authorized private) Bible audio modules. |
+| `EstimateBibleAudio(label)` | Estimates download size and checks free disk space. |
+| `InstallBibleAudio(label)` / `GetBibleAudioSize(label)` / `DeleteBibleAudio(label)` | Installs, measures, and deletes Bible audio packs. |
+
+### Bible Reader, Original Languages & LXX Alignment
+| Method | Description |
+| :--- | :--- |
+| `GetBibleChapterHTML(bible, b, c)` | Renders full chapter HTML with interactive Strong's/clause/note markers and rewritten media URLs. |
+| `GetBibleChapterVerses(bible, b, c)` | Returns structured `[]db.VerseRow` for comparison, search, or export. |
+| `GetBibleBookList(bible)` / `GetBibleChapterList(bible, b)` / `GetBibleVerseList(bible, b, c)` | Returns available books, chapters, and verses for the specified Bible module. |
+| `GetStudyArticle(bible, book)` / `HasStudyArticle(bible, book)` | Fetches book introduction articles bundled in study Bibles. |
+| `CompareVerse(bibles, b, c, v)` | Returns the same verse across multiple translations. |
+| `GetReverseInterlinear(bible, b, c)` | Fetches reverse-interlinear glosses aligned to a translation. |
+| `GetLXXHebrewPairs(b, c, minConf)` | Returns Septuagint ↔ Hebrew word correspondence pairs for a chapter. |
+| `GetLXXMappedVerse(b, c, v, fromLXX, alternate, minConf)` | Maps a verse number between MT and LXX numbering systems. |
+| `GetLXXVerseAlign(b, c, v, fromLXX, alternate)` | Detailed word/phrase alignment rows between LXX and MT. |
+
+### Tooltips, Dictionary Lookups, Word Study & TTS
+| Method | Description |
+| :--- | :--- |
+| `GetTooltipData(word)` | Fast morphology + Strong's lexicon tooltip lookup. |
+| `GetBibleWordNote(bible, path)` / `GetParsingDescription(bible, code)` | Fetches word-level notes and human-readable morphology parsing tags. |
+| `LookupEnglishWord(word)` / `LookupChineseWord(word)` / `LookupOriginalWord(word)` | WordNet English dictionary, Chinese dictionary, and original-language lookup. |
+| `WarmOriginalLookup()` | Pre-warms original-language lookup caches in the background. |
+| `GetWordStudy(query)` | Builds a full word-study report (forms, occurrences, definitions). |
+| `SpeakEnglish(text, accent)` / `SpeakChinese(text, accent)` / `SpeakOriginal(text, lang)` | Resolves/downloads offline TTS audio (`internal/tts`). |
+
+### Search, Morphology, Indexes & Cross-References
+| Method | Description |
+| :--- | :--- |
+| `SearchBible(query, bibles, bookFilter, mode, caseSensitive)` / `SearchBibleAll(...)` | Searches Bibles using exact, regex, fuzzy, or smart modes with caching. |
+| `GetMorphology(b, c, v, bible)` / `GetMorphologyBreakdown(query, books, chapter, bible)` | Word-by-word morphology rows and statistical breakdowns. |
+| `GetXrefs(bible, b, c, v, query)` / `GetXrefsAll(...)` / `GetCRBooks()` | Cross-reference lookups and cross-reference book availability counts. |
+| `GetTSKE(b, c, v)` / `GetTreasury(query)` | Treasury of Scripture Knowledge (Enhanced) entries. |
+| `GetIndexes(b, c, v)` / `GetIndexSection(b, c, v, section)` / `GetVerseIndexSection(b, c, v, section)` | Verse-level topical/person/location/clause index chips. |
+| `GetScopeIndex(b, c)` / `GetScopeIndexSection(b, c, section)` / `GetScopeVocabulary(b, c, bible)` | Chapter/book-level indexes and original-language vocabulary lists. |
+
+### Commentaries, Analysis, Summaries, Collections & Reference Works
+| Method | Description |
+| :--- | :--- |
+| `GetCommentary(module, b, c, v)` / `GetCommentarySpan(module, b, c, verses)` / `CommentaryPassages(query)` | Verse or chapter-span commentary HTML and passage lookup. |
+| `GetBookAnalysis(b)` / `GetChapterSummary(b, c)` | Book outlines/analysis and chapter summaries. |
+| `GetOutlineChapters(kind)` / `GetOutlineChapter(kind, rowID)` | Structured outline trees. |
+| `GetCollectionList(table, query)` / `ListCollectionTopics(table, query)` / `GetCollectionVerses(...)` / `GetCollectionVersesAll(...)` / `GetChapterCollections(b, c)` / `GetVerseCollections(b, c, v)` | Promises, Parallels, and topical collections. |
+| `GetLexiconEntry(lexicon, topic)` / `ListLexiconTopics(...)` / `SearchLexiconTopics(...)` | Lexicon browsing and entry HTML. |
+| `GetDictionaryEntry(path)` / `SearchDictionary(query)` / `ListDictionaryTitles(offset, limit)` / `SearchDictionaryTitles(query, limit)` | Dictionary browsing and entries. |
+| `GetEncyclopediaEntry(table, path)` / `SearchEncyclopedia(...)` / `ListEncyclopediaTitles(...)` / `SearchEncyclopediaTitles(...)` | Encyclopedia browsing and entries. |
+| `GetEXLBEntry(table, path)` / `SearchEXLB(...)` / `ListEXLBTitles(...)` / `SearchEXLBTitles(...)` | Extended Library (EXLB) people/places/topics entries. |
+| `ListReferenceBooks()` / `GetBookChapters(bookName)` / `SearchBook(bookName, query)` / `GetBookContent(bookName, rowID)` | Reference books catalog, chapter trees, search, and content. |
+| `GetChronology(query)` / `GetTimelines()` / `GetReadingPlan()` / `GetReadingDay(day)` | Chronology events, timelines, and reading plans. |
+| `ResolveReference(query)` / `FindReferences(query)` | Parses human-readable Bible references into `{ b, c, v }`. |
+
+### Maps, Journeys, People & Names
+| Method | Description |
+| :--- | :--- |
+| `ListMapPlaces()` / `SearchMapLocations(query)` / `GetLocations()` | Biblical place catalogs and coordinates. |
+| `GetLocationPoints(paths)` / `GetLocationArticle(path)` | Map pins and location articles. |
+| `RenderMapPicture(places, fromID, toID)` / `RenderJourneyMap(stops)` / `SavePNG(defaultName, payload)` | Pure-Go PNG map/journey rendering (`go/journey_map.go`, `internal/mapimg`). |
+| `ListPeople()` / `GetScopePeopleGraph(b, c)` / `GetFamilyGraph(personID)` / `GetPeopleRelationships(query)` | People directory, family trees, and relationship graphs. |
+| `ListBibleNames()` / `SearchBibleNames(query)` / `GetBibleNames(query)` | Bible names meanings and etymology directory. |
+
+### Audio & Podcasts
+| Method | Description |
+| :--- | :--- |
+| `GetAudioFiles(version, b, c)` | Lists playable chapter/verse audio tracks for a Bible version. |
+| `GetPodcastFilesByBook(b)` | Lists podcast tracks linked to a specific Bible book. |
+
+### Notes, Notepad, Sync & Exports
+| Method | Description |
+| :--- | :--- |
+| `GetNote(b, c, v)` / `SaveNote(b, c, v, content)` / `GetChapterNotesVerses(b, c)` / `HasBookNote(b)` | Book (`c=0, v=0`), chapter (`v=0`), and verse notes. |
+| `GetNotepad()` / `SaveNotepad(content)` | Global scratchpad Markdown file. |
+| `ListTopicNotes()` / `GetTopicNote(name)` / `SaveTopicNote(name, content)` / `DeleteTopicNote(name)` | Free-form named topic notes. |
+| `LinkNoteHTML(html)` / `SearchNotes(query)` / `ListAllNotes()` | Auto-linking verse references in rendered notes, full-text search, and listing. |
+| `NotesSyncStatus()` / `ConnectGoogleDrive()` / `SyncNotesNow()` | Google Drive `drive.appdata` OAuth 2.0 sync status and execution. |
+| `ExportNotesZip()` / `ImportNotesArchive()` / `ImportNotesArchiveBytes(filename, base64Data)` | Archive backup & mobile-safe base64 import. |
+| `GetChapterExport(bible, b, c)` / `ExportTimeline(name)` / `ExportTXT(...)` / `ExportMarkdown(...)` / `ExportDOCX(...)` / `ExportXLSX(...)` | Pure-Go exports saved to `<UserDir>/exports/` and emitted via `mobile:export`. |
+
+### AI Chat, AccordBible Agents & Workspace Files
+| Method | Description |
+| :--- | :--- |
+| `GetMCPTools()` | Lists available MCP tools exposed to agents. |
+| `StreamAIChat(streamID, messages)` / `CancelAIChat()` | Streams LLM chat responses over WebSocket `ai:chunk` events. |
+| `GetWorkspaceBackends()` / `GetAgentBackends()` / `GetAgentCatalog(backend)` | Lists available local/remote agent backends, personas, and skills. |
+| `ClearAgentSession(backend)` | Clears conversation history for a backend. |
+| `RunAgentLookup(query)` | Runs an offline `/` lookup directly through the Go engine. |
+| `StreamWorkspacePrompt(streamID, backend, prompt, persona, skill)` | Streams an agent response with persona/skill context. |
+| `ListWorkspaceFiles()` / `ReadWorkspaceFile(rel)` / `SaveWorkspaceFile(rel, content)` / `DeleteWorkspaceFile(rel)` / `RenameWorkspaceFile(oldRel, newRel)` / `RevealWorkspaceFile(rel)` / `ExportWorkspaceFile(rel)` | Full CRUD and export for workspace documents (`go/workspace_files.go`). |
+| `ReadAgentFileLink(href)` / `ResolveAgentLink(href, label)` | Resolves and previews file or study links inside agent Markdown replies. |
+
+### Query Engine (`internal/api/query_engine.go`)
+| Method | Description |
+| :--- | :--- |
+| `ExecuteAPIQuery(query)` | Executes `keyword:::options:::query` commands from the UI or HTTP `/api/data`. |
+
+---
+
+## 3. SQLite Pool & In-Memory Lookups (`go/internal/db/`)
+- `pool.go` manages concurrent read-only SQLite connections using pure-Go `modernc.org/sqlite` (zero CGO required for SQLite).
+- Module files live under `<baseDir>/data/` (and optionally `<baseDir>/data_custom/`): `.bible`, `.commentary`, `.lexicon`, `.book`, `.clause`, `morphology.sqlite`, `images.sqlite`.
+- `tooltips.go` caches morphology and Strong's lexicon definitions for sub-2ms lookups.
+- Dedicated search caches (`bible_search_cache.go`, `morphology_search_cache.go`, `study_search_cache.go`) accelerate repeated queries on mobile flash storage.
+
+---
+
+## 4. Dynamic Audio Catalogs & Custom Data (`go/internal/install/`)
+- **Public Audio Catalog (`audio_catalog.json`)**: Hosted at the root of `accordbible/data`, cached at `data/.audio_catalog.json` (with built-in fallback when offline).
+- **Private `data_custom` & Custom Audio (`custom_catalog.json`)**: Hosted in `accordbible/data_custom` and accessed with an optional read-only GitHub Fine-grained PAT (`developer_data_token`, `Contents: Read-only`) via `install.WithToken(ctx, token)`.
+  - `VerifyDeveloperDataToken` validates access with a 5-minute in-memory cache; cross-host redirects strip the `Authorization` header automatically.
+  - Incremental SHA-tracked sync writes `data_custom/.manifest.json` after pre-download disk space checks.
+
+### Creating a Fine-Grained PAT for `data_custom`
+1. Sign in to GitHub with an account that has read access to the `accordbible` organization's private repositories.
+2. Open **Settings → Developer settings → Personal access tokens → Fine-grained tokens** and click **Generate new token**.
+3. Name it (e.g., `AccordBible data_custom read-only`) and set an expiration.
+4. Under **Resource owner**, select **`accordbible`**.
+5. Under **Repository access**, select **All repositories** (or specifically `data_custom` + needed private audio repos).
+6. Under **Permissions → Repository permissions**, set **Contents: Read-only** (and keep **Metadata: Read-only**).
+7. Generate and copy the `github_pat_...` token.
+8. Paste it into **Settings → Data → Developer Data Token** inside AccordBible Mobile.

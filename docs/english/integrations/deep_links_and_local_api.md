@@ -6,7 +6,7 @@ Integrate AccordBible with external note-taking apps (Obsidian, Notion, Logseq),
 
 ## Deep Links (`accordbible://`)
 
-AccordBible registers the `accordbible://` URL scheme and uses a **single-instance lock** (`com.eliranwong.biblematedesktop`) so clicking a deep link routes directly into your running window.
+AccordBible registers the `accordbible://` URL scheme and uses a **single-instance lock** (`org.accordbible.desktop`) so clicking a deep link routes directly into your running window.
 
 ### Supported Parameters
 Deep link parameters mirror AccordBible Web:

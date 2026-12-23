@@ -6,7 +6,7 @@
 
 ## 深層連結（`accordbible://`）
 
-同心聖經 註冊了 `accordbible://` URL 協定，並使用**單實例鎖定（Single-Instance Lock）**（`com.eliranwong.biblematedesktop`），點擊深層連結時會直接導向目前執行中的視窗。
+同心聖經 註冊了 `accordbible://` URL 協定，並使用**單實例鎖定（Single-Instance Lock）**（`org.accordbible.desktop`），點擊深層連結時會直接導向目前執行中的視窗。
 
 ### 支援的參數
 深層連結參數與 同心聖經 Web 相容：

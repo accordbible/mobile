@@ -81,34 +81,14 @@ func withCORS(next http.Handler) http.Handler {
 	})
 }
 
-func isAuthorized(r *http.Request) bool {
-	tok := strings.TrimSpace(os.Getenv("ACCORDBIBLE_SERVER_TOKEN"))
-	if tok == "" {
-		tok = strings.TrimSpace(os.Getenv("BIBLEMATE_SERVER_TOKEN"))
-	}
-	if tok == "" {
-		return true
-	}
-	auth := strings.TrimSpace(r.Header.Get("Authorization"))
-	if strings.HasPrefix(auth, "Bearer ") && strings.TrimSpace(strings.TrimPrefix(auth, "Bearer ")) == tok {
-		return true
-	}
-	if strings.TrimSpace(r.URL.Query().Get("token")) == tok {
-		return true
-	}
-	return false
-}
-
+// routes serves the internal loopback HTTP/WebSocket bridge used by the mobile WebView
+// (Mobilecore). Remote AI agents are served separately by github.com/accordbible/agents.
 func (s *Server) routes() http.Handler {
 	upgrader := websocket.Upgrader{
 		CheckOrigin: func(r *http.Request) bool { return true },
 	}
 	return withCORS(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if p != "/health" && !isAuthorized(r) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
 		switch {
 		case p == "/health":
 			writeJSON(w, http.StatusOK, map[string]any{

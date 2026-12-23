@@ -392,7 +392,7 @@ func streamOllama(ctx context.Context, req StreamRequest, onChunk func(string)) 
 	return full.String(), scanner.Err()
 }
 
-// StreamWorkspaceCLI runs one of the four signed-in CLIs in the BibleMate
+// StreamWorkspaceCLI runs one of the four signed-in CLIs in the AccordBible
 // workspace and streams parsed events. persona and skill are optional ("Auto"
 // leaves the choice to the workspace instructions).
 func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, backend, prompt, persona, skill string, onEvent func(kind, content string)) error {
@@ -422,7 +422,7 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 	}
 	promptFile := ""
 	if id == "grok" {
-		f, ferr := os.CreateTemp("", "biblemate-grok-*.txt")
+		f, ferr := os.CreateTemp("", "accordbible-grok-*.txt")
 		if ferr != nil {
 			return ferr
 		}
@@ -441,7 +441,7 @@ func (c *Client) StreamWorkspaceCLI(parentCtx context.Context, workspaceDir, bac
 	}
 	finalPath := ""
 	if id == "codex" {
-		dir, derr := os.MkdirTemp("", "biblemate-codex-final-")
+		dir, derr := os.MkdirTemp("", "accordbible-codex-final-")
 		if derr != nil {
 			return derr
 		}

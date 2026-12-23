@@ -23,14 +23,14 @@ Generate a release upload keystore (keep this file **outside** the git repositor
 ```bash
 mkdir -p ~/.android-keystores
 keytool -genkeypair -v \
-  -keystore ~/.android-keystores/biblemate-upload.jks \
-  -alias biblemate-upload \
+  -keystore ~/.android-keystores/accordbible-upload.jks \
+  -alias accordbible-upload \
   -keyalg RSA \
   -keysize 2048 \
   -validity 10000
 ```
 
-Back up `~/.android-keystores/biblemate-upload.jks` and its passwords in a secure password manager. If you lose it, you will have to request an upload key reset through Google Play Console support.
+Back up `~/.android-keystores/accordbible-upload.jks` and its passwords in a secure password manager. If you lose it, you will have to request an upload key reset through Google Play Console support.
 
 ---
 
@@ -39,9 +39,9 @@ Back up `~/.android-keystores/biblemate-upload.jks` and its passwords in a secur
 Create `frontend/android/keystore.properties` (do **not** commit this file to git):
 
 ```properties
-storeFile=/Users/<your-user>/.android-keystores/biblemate-upload.jks
+storeFile=/Users/<your-user>/.android-keystores/accordbible-upload.jks
 storePassword=YOUR_KEYSTORE_PASSWORD
-keyAlias=biblemate-upload
+keyAlias=accordbible-upload
 keyPassword=YOUR_KEY_PASSWORD
 ```
 
@@ -146,8 +146,8 @@ You can inspect or test-install the `.aab` on a connected device using `bundleto
 bundletool build-apks \
   --bundle=frontend/android/app/build/outputs/bundle/release/app-release.aab \
   --output=app-release.apks \
-  --ks="$HOME/.android-keystores/biblemate-upload.jks" \
-  --ks-key-alias=biblemate-upload
+  --ks="$HOME/.android-keystores/accordbible-upload.jks" \
+  --ks-key-alias=accordbible-upload
 
 bundletool install-apks --apks=app-release.apks
 ```

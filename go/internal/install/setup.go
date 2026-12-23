@@ -413,7 +413,7 @@ func syncData(ctx context.Context, req Request, report *Report, emit func(Progre
 }
 
 func fetchArchive(ctx context.Context, repo, branch, dataRoot string, item archive, onBytes func(int64, int64)) error {
-	tmp, err := os.CreateTemp("", "biblemate-*.zip")
+	tmp, err := os.CreateTemp("", "accordbible-*.zip")
 	if err != nil {
 		return err
 	}
@@ -428,7 +428,7 @@ func fetchArchive(ctx context.Context, repo, branch, dataRoot string, item archi
 			}
 			continue
 		}
-		extra, err := os.CreateTemp("", "biblemate-part-*")
+		extra, err := os.CreateTemp("", "accordbible-part-*")
 		if err != nil {
 			return err
 		}
@@ -570,29 +570,31 @@ func syncPodcast(ctx context.Context, req Request, report *Report, emit func(Pro
 }
 
 func syncWorkspace(ctx context.Context, req Request, report *Report, emit func(Progress)) error {
+	wsDir := filepath.Join(req.UserDir, "agentic-workspace")
+	_ = os.MkdirAll(filepath.Join(wsDir, "studies"), 0o755)
+	_ = os.MkdirAll(filepath.Join(wsDir, "images"), 0o755)
+
 	blobs, err := listBlobs(ctx, workspaceRepo, branchMain)
 	if err != nil {
 		return err
 	}
 	var zipSHA string
 	for _, item := range blobs {
-		if item.Path == "manual_setup.zip" {
+		if item.Path == workspaceArchive {
 			zipSHA = item.SHA
 			break
 		}
 	}
 	if zipSHA == "" {
-		return fmt.Errorf("manual_setup.zip was not found")
+		return fmt.Errorf("%s was not found in %s", workspaceArchive, workspaceRepo)
 	}
-	manifest := loadManifest(req.UserDir)
-	recorded, has := manifest["manual_setup.zip"]
-	_, markerErr := os.Stat(filepath.Join(req.UserDir, "AGENTS.md"))
+	manifest := loadManifest(wsDir)
+	recorded, has := manifest[workspaceArchive]
+	_, markerErr := os.Stat(filepath.Join(wsDir, "AGENTS.md"))
 	action := ResolveAction(markerErr == nil, false, recorded.Parts, has, []string{zipSHA})
-	// AGENTS.md stands in for the unpacked workspace. An existing workspace
-	// with no recorded version is accepted, then upgraded only when GitHub changes.
 	if action == "seed" {
-		manifest["manual_setup.zip"] = signature{Parts: []string{zipSHA}}
-		if err := saveManifest(req.UserDir, manifest); err != nil {
+		manifest[workspaceArchive] = signature{Parts: []string{zipSHA}}
+		if err := saveManifest(wsDir, manifest); err != nil {
 			return err
 		}
 		report.Seeded++
@@ -602,22 +604,22 @@ func syncWorkspace(ctx context.Context, req Request, report *Report, emit func(P
 		report.Skipped++
 		return nil
 	}
-	emit(Progress{Phase: "workspace", Action: action, Index: 1, Total: 1, Name: "manual_setup.zip"})
-	tmp, err := os.CreateTemp("", "biblemate-workspace-*.zip")
+	emit(Progress{Phase: "workspace", Action: action, Index: 1, Total: 1, Name: workspaceArchive})
+	tmp, err := os.CreateTemp("", "accordbible-workspace-*.zip")
 	if err != nil {
 		return err
 	}
 	tmpName := tmp.Name()
 	tmp.Close()
 	defer os.Remove(tmpName)
-	if err := downloadTo(ctx, workspaceRepo, branchMain, "manual_setup.zip", tmpName, nil); err != nil {
+	if err := downloadTo(ctx, workspaceRepo, branchMain, workspaceArchive, tmpName, nil); err != nil {
 		return err
 	}
-	if err := installWorkspace(tmpName, req.UserDir); err != nil {
+	if err := installWorkspace(tmpName, wsDir); err != nil {
 		return err
 	}
-	manifest["manual_setup.zip"] = signature{Parts: []string{zipSHA}}
-	if err := saveManifest(req.UserDir, manifest); err != nil {
+	manifest[workspaceArchive] = signature{Parts: []string{zipSHA}}
+	if err := saveManifest(wsDir, manifest); err != nil {
 		return err
 	}
 	report.Changed++
@@ -625,7 +627,7 @@ func syncWorkspace(ctx context.Context, req Request, report *Report, emit func(P
 }
 
 func installWorkspace(zipPath, root string) error {
-	stage, err := os.MkdirTemp("", "biblemate-workspace-*")
+	stage, err := os.MkdirTemp("", "accordbible-workspace-*")
 	if err != nil {
 		return err
 	}
@@ -729,7 +731,7 @@ func syncAudio(ctx context.Context, req Request, item audioModule, force bool, r
 			req.BeforeReplace()
 		}
 		emit(Progress{Phase: "audio", Action: action, Index: i + 1, Total: len(zips), Name: item.Module + "/" + file.Path})
-		tmp, err := os.CreateTemp("", "biblemate-audio-*.zip")
+		tmp, err := os.CreateTemp("", "accordbible-audio-*.zip")
 		if err != nil {
 			report.Errors = append(report.Errors, file.Path+": "+err.Error())
 			continue

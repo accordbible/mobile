@@ -3,11 +3,14 @@ package mobileapp
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -17,54 +20,81 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-var directPersonas = []ai.AgentPersona{
-	{Name: "Auto", Description: "Balanced Bible study assistant"},
-	{Name: "Biblical Scholar", Description: "Historical-grammatical exegesis, context, and cross-references"},
-	{Name: "Original Languages", Description: "Hebrew (BHS5) & Greek (OGNT) morphology, lexical nuance, and syntax"},
-	{Name: "Pastoral Devotional", Description: "Clear theological reflection and practical application"},
-	{Name: "Sermon Prep", Description: "Structured outline, key themes, illustrations, and teaching points"},
+const mobileRemoteTabID = "mobile"
+
+// RemoteWorkspaceSummary matches GET /api/server from accordbible/agents and
+// remote-agent-server-client-app.
+type RemoteWorkspaceSummary struct {
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Description    string   `json:"description,omitempty"`
+	Icon           string   `json:"icon"`
+	Color          string   `json:"color"`
+	DefaultBackend string   `json:"defaultBackend,omitempty"`
+	ReadOnly       bool     `json:"readOnly"`
+	WildcardRoots  bool     `json:"wildcardRoots"`
+	Roots          []string `json:"roots"`
 }
 
-func directAgentCatalog() ai.AgentCatalog {
-	return ai.AgentCatalog{
-		Backend:  "direct",
-		Personas: directPersonas,
-		Skills:   []string{"Auto"},
-		Commands: []string{"/bible", "/commentary", "/lexicon", "/search", "/summary", "/analysis", "/testimony"},
-	}
+// RemoteServerInfo matches GET /api/server.
+type RemoteServerInfo struct {
+	Name       string                   `json:"name"`
+	Version    string                   `json:"version"`
+	Backends   []ai.AgentBackend        `json:"backends"`
+	Workspaces []RemoteWorkspaceSummary `json:"workspaces"`
 }
 
-func directPersonaPrompt(persona string) string {
-	for _, p := range directPersonas {
-		if strings.EqualFold(p.Name, persona) && p.Name != "Auto" {
-			return fmt.Sprintf("You are AccordBible acting in the '%s' role (%s). Ground your answers in Scripture, cite book/chapter/verse references clearly, and be accurate with Hebrew/Greek terms.", p.Name, p.Description)
-		}
-	}
-	return "You are AccordBible, a knowledgeable Bible study assistant. Ground your answers in Scripture, cite book/chapter/verse references clearly, and help the user study deeply."
+type remoteTreeNode struct {
+	Name     string           `json:"name"`
+	Path     string           `json:"path"`
+	IsDir    bool             `json:"isDir"`
+	ReadOnly bool             `json:"readOnly,omitempty"`
+	Children []remoteTreeNode `json:"children,omitempty"`
 }
 
-func (a *App) hasRemoteAgent() (string, string) {
+type remoteTreeResponse struct {
+	WorkspaceID string           `json:"workspaceId"`
+	RootPath    string           `json:"rootPath,omitempty"`
+	ReadOnly    bool             `json:"readOnly,omitempty"`
+	Nodes       []remoteTreeNode `json:"nodes"`
+}
+
+type remoteFileDoc struct {
+	Path     string `json:"path"`
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Content  string `json:"content,omitempty"`
+	Size     int64  `json:"size,omitempty"`
+	ModTime  int64  `json:"modTime,omitempty"`
+	ReadOnly bool   `json:"readOnly,omitempty"`
+	RawURL   string `json:"rawUrl,omitempty"`
+}
+
+func (a *App) hasRemoteAgent() (baseURL, token, workspace string) {
 	s := a.cfg.GetSettings()
-	base := strings.TrimRight(strings.TrimSpace(s.RemoteAgentURL), "/")
-	tok := strings.TrimSpace(s.RemoteAgentToken)
-	return base, tok
+	baseURL = strings.TrimRight(strings.TrimSpace(s.RemoteAgentURL), "/")
+	token = strings.TrimSpace(s.RemoteAgentToken)
+	workspace = strings.TrimSpace(s.RemoteAgentWorkspace)
+	return baseURL, token, workspace
 }
 
-func remoteRPC[T any](ctx context.Context, baseURL, token, method string, args ...any) (T, error) {
-	return remoteRPCWithTimeout[T](ctx, 20*time.Second, baseURL, token, method, args...)
-}
-
-func remoteRPCWithTimeout[T any](ctx context.Context, timeout time.Duration, baseURL, token, method string, args ...any) (T, error) {
+func remoteHTTPJSON[T any](ctx context.Context, timeout time.Duration, method, baseURL, token, path string, bodyObj any) (T, error) {
 	var zero T
-	payload, err := json.Marshal(map[string]any{"args": args})
+	var bodyReader io.Reader
+	if bodyObj != nil {
+		payload, err := json.Marshal(bodyObj)
+		if err != nil {
+			return zero, err
+		}
+		bodyReader = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(baseURL, "/")+path, bodyReader)
 	if err != nil {
 		return zero, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/rpc/"+method, bytes.NewReader(payload))
-	if err != nil {
-		return zero, err
+	if bodyObj != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -74,28 +104,54 @@ func remoteRPCWithTimeout[T any](ctx context.Context, timeout time.Duration, bas
 		return zero, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 20<<20))
 	if err != nil {
 		return zero, err
 	}
-	var env struct {
-		Result T      `json:"result"`
-		Error  string `json:"error"`
+	if resp.StatusCode >= 400 {
+		var errEnv struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(raw, &errEnv) == nil && strings.TrimSpace(errEnv.Error) != "" {
+			return zero, fmt.Errorf("%s", errEnv.Error)
+		}
+		return zero, fmt.Errorf("remote server HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
 	}
-	if err := json.Unmarshal(body, &env); err != nil {
-		return zero, fmt.Errorf("remote %s invalid response (%d): %s", method, resp.StatusCode, strings.TrimSpace(string(body)))
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return zero, nil
 	}
-	if env.Error != "" {
-		return zero, fmt.Errorf("%s", env.Error)
+	if err := json.Unmarshal(raw, &zero); err != nil {
+		return zero, fmt.Errorf("invalid remote response (%d): %w", resp.StatusCode, err)
+	}
+	return zero, nil
+}
+
+func remoteHTTPBytes(ctx context.Context, timeout time.Duration, baseURL, token, path string) ([]byte, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(baseURL, "/")+path, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	client := &http.Client{Timeout: timeout}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 24<<20))
+	if err != nil {
+		return nil, "", err
 	}
 	if resp.StatusCode >= 400 {
-		return zero, fmt.Errorf("remote %s HTTP %d", method, resp.StatusCode)
+		return nil, "", fmt.Errorf("remote file HTTP %d", resp.StatusCode)
 	}
-	return env.Result, nil
+	return raw, resp.Header.Get("Content-Type"), nil
 }
 
 func remoteEventsWSURL(baseURL, token string) (string, error) {
-	u, err := url.Parse(baseURL)
+	u, err := url.Parse(strings.TrimRight(baseURL, "/"))
 	if err != nil {
 		return "", err
 	}
@@ -114,52 +170,69 @@ func remoteEventsWSURL(baseURL, token string) (string, error) {
 	return u.String(), nil
 }
 
-func (a *App) streamDirectAI(streamID, prompt, persona string) error {
-	s := a.cfg.GetSettings()
-	backend := strings.TrimSpace(s.AiBackend)
-	if backend == "" {
-		backend = "gemini"
+// GetRemoteServerInfo connects to a remote accordbible/agents or remote-agent-server-client-app
+// server and returns its metadata, available CLIs, and exposed workspaces.
+func (a *App) GetRemoteServerInfo(baseURL, token string) (RemoteServerInfo, error) {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	token = strings.TrimSpace(token)
+	if baseURL == "" {
+		return RemoteServerInfo{}, fmt.Errorf("remote server URL is empty")
 	}
-	if strings.TrimSpace(s.ApiKey) == "" && backend != "ollama" {
-		errMsg := "Configure your AI Provider & API Key in Settings (or set a Remote Agent Server URL)."
-		a.emit("workspace:event", map[string]string{"id": streamID, "kind": "error", "content": errMsg})
-		a.emit("workspace:event", map[string]string{"id": streamID, "kind": "done", "content": errMsg})
-		return fmt.Errorf("%s", errMsg)
-	}
-
-	req := ai.StreamRequest{
-		Backend:     backend,
-		Model:       s.AiModel,
-		Endpoint:    s.ApiEndpoint,
-		APIKey:      s.ApiKey,
-		MaxTokens:   s.MaxTokens,
-		Temperature: s.Temperature,
-		Messages: []ai.Message{
-			{Role: "system", Content: directPersonaPrompt(persona)},
-			{Role: "user", Content: prompt},
-		},
-	}
-
-	_, err := a.aiClient.StreamChat(a.ctx, req, func(chunk string) {
-		a.emit("workspace:event", map[string]string{
-			"id":      streamID,
-			"kind":    "text",
-			"content": chunk,
-		})
-	})
-	errStr := ""
-	if err != nil {
-		errStr = err.Error()
-	}
-	a.emit("workspace:event", map[string]string{
-		"id":      streamID,
-		"kind":    "done",
-		"content": errStr,
-	})
-	return err
+	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
+	defer cancel()
+	return remoteHTTPJSON[RemoteServerInfo](ctx, 10*time.Second, http.MethodGet, baseURL, token, "/api/server", nil)
 }
 
-func (a *App) streamRemoteAgent(streamID, baseURL, token, backend, prompt, persona, skill string) error {
+func (a *App) resolveRemoteWorkspace(ctx context.Context, baseURL, token, preferred string) string {
+	if p := strings.TrimSpace(preferred); p != "" {
+		return p
+	}
+	info, err := remoteHTTPJSON[RemoteServerInfo](ctx, 8*time.Second, http.MethodGet, baseURL, token, "/api/server", nil)
+	if err == nil && len(info.Workspaces) > 0 {
+		for _, ws := range info.Workspaces {
+			if ws.ID == "accordbible" {
+				return ws.ID
+			}
+		}
+		return info.Workspaces[0].ID
+	}
+	return "accordbible"
+}
+
+func (a *App) remoteGetBackends(ctx context.Context, baseURL, token, ws string) ([]ai.AgentBackend, error) {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/backends", url.PathEscape(wsID))
+	return remoteHTTPJSON[[]ai.AgentBackend](ctx, 8*time.Second, http.MethodGet, baseURL, token, path, nil)
+}
+
+func (a *App) remoteGetCatalog(ctx context.Context, baseURL, token, ws, backend string) (ai.AgentCatalog, error) {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/catalog?backend=%s", url.PathEscape(wsID), url.QueryEscape(backend))
+	return remoteHTTPJSON[ai.AgentCatalog](ctx, 8*time.Second, http.MethodGet, baseURL, token, path, nil)
+}
+
+func (a *App) remoteCancelChat(baseURL, token, ws string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/chat/cancel", url.PathEscape(wsID))
+	_, _ = remoteHTTPJSON[map[string]any](ctx, 5*time.Second, http.MethodPost, baseURL, token, path, map[string]string{
+		"tabId": mobileRemoteTabID,
+	})
+}
+
+func (a *App) remoteClearSession(baseURL, token, ws, backend string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/chat/clear", url.PathEscape(wsID))
+	_, _ = remoteHTTPJSON[map[string]any](ctx, 5*time.Second, http.MethodPost, baseURL, token, path, map[string]string{
+		"tabId":   mobileRemoteTabID,
+		"backend": backend,
+	})
+}
+
+func (a *App) streamRemoteAgent(streamID, baseURL, token, ws, backend, prompt, persona, skill string) error {
 	wsURL, err := remoteEventsWSURL(baseURL, token)
 	if err != nil {
 		return err
@@ -177,6 +250,8 @@ func (a *App) streamRemoteAgent(streamID, baseURL, token, backend, prompt, perso
 		a.remoteCancel = nil
 		a.remoteCancelMu.Unlock()
 	}()
+
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
 
 	headers := http.Header{}
 	if token != "" {
@@ -196,32 +271,36 @@ func (a *App) streamRemoteAgent(streamID, baseURL, token, backend, prompt, perso
 		defer close(doneCh)
 		for {
 			var msg struct {
-				Event string `json:"event"`
-				Args  []struct {
-					ID      string `json:"id"`
-					Kind    string `json:"kind"`
-					Content string `json:"content"`
-				} `json:"args"`
+				Event   string `json:"event"`
+				Payload *struct {
+					StreamID string `json:"streamId"`
+					ID       string `json:"id"`
+					Kind     string `json:"kind"`
+					Content  string `json:"content"`
+				} `json:"payload"`
 			}
 			if err := conn.ReadJSON(&msg); err != nil {
 				return
 			}
-			if msg.Event != "workspace:event" || len(msg.Args) == 0 {
+			if msg.Event != "workspace:event" || msg.Payload == nil {
 				continue
 			}
-			ev := msg.Args[0]
-			if ev.ID != streamID {
+			evID := msg.Payload.StreamID
+			if evID == "" {
+				evID = msg.Payload.ID
+			}
+			if evID != streamID {
 				continue
 			}
-			if ev.Kind == "done" {
+			if msg.Payload.Kind == "done" {
 				sawDone.Store(true)
 			}
 			a.emit("workspace:event", map[string]string{
-				"id":      ev.ID,
-				"kind":    ev.Kind,
-				"content": ev.Content,
+				"id":      streamID,
+				"kind":    msg.Payload.Kind,
+				"content": msg.Payload.Content,
 			})
-			if ev.Kind == "done" {
+			if msg.Payload.Kind == "done" {
 				return
 			}
 		}
@@ -232,7 +311,15 @@ func (a *App) streamRemoteAgent(streamID, baseURL, token, backend, prompt, perso
 		_ = conn.Close()
 	}()
 
-	_, rpcErr := remoteRPCWithTimeout[any](ctx, 0, baseURL, token, "StreamWorkspacePrompt", streamID, backend, prompt, persona, skill)
+	path := fmt.Sprintf("/api/workspaces/%s/chat/stream", url.PathEscape(wsID))
+	_, rpcErr := remoteHTTPJSON[map[string]any](ctx, 0, http.MethodPost, baseURL, token, path, map[string]string{
+		"streamId": streamID,
+		"tabId":    mobileRemoteTabID,
+		"backend":  backend,
+		"prompt":   prompt,
+		"persona":  persona,
+		"skill":    skill,
+	})
 	if rpcErr != nil {
 		if !sawDone.Swap(true) {
 			a.emit("workspace:event", map[string]string{"id": streamID, "kind": "done", "content": rpcErr.Error()})
@@ -248,4 +335,138 @@ func (a *App) streamRemoteAgent(streamID, baseURL, token, backend, prompt, perso
 		a.emit("workspace:event", map[string]string{"id": streamID, "kind": "done", "content": ""})
 	}
 	return nil
+}
+
+func convertRemoteTreeNodes(nodes []remoteTreeNode) []WorkspaceNode {
+	if len(nodes) == 0 {
+		return []WorkspaceNode{}
+	}
+	out := make([]WorkspaceNode, 0, len(nodes))
+	for _, n := range nodes {
+		item := WorkspaceNode{
+			ID:    n.Path,
+			Label: n.Name,
+			Dir:   n.IsDir,
+		}
+		if n.IsDir {
+			item.Children = convertRemoteTreeNodes(n.Children)
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
+func (a *App) remoteListWorkspaceFiles(ctx context.Context, baseURL, token, ws string) ([]WorkspaceNode, error) {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/files", url.PathEscape(wsID))
+	tree, err := remoteHTTPJSON[remoteTreeResponse](ctx, 15*time.Second, http.MethodGet, baseURL, token, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	return convertRemoteTreeNodes(tree.Nodes), nil
+}
+
+func normalizeRemoteRelPath(href string) string {
+	s := strings.TrimSpace(href)
+	s = strings.Trim(s, `"'`)
+	if strings.HasPrefix(strings.ToLower(s), "file://") {
+		if u, err := url.Parse(s); err == nil && u.Path != "" {
+			s = u.Path
+		}
+	} else if idx := strings.IndexAny(s, "?#"); idx >= 0 {
+		s = s[:idx]
+	}
+	if dec, err := url.PathUnescape(s); err == nil {
+		s = dec
+	}
+	s = strings.TrimPrefix(s, "./")
+	return s
+}
+
+func (a *App) remoteReadWorkspaceFile(ctx context.Context, baseURL, token, ws, rel string) (WorkspaceDoc, error) {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	cleanRel := normalizeRemoteRelPath(rel)
+	path := fmt.Sprintf("/api/workspaces/%s/file?path=%s", url.PathEscape(wsID), url.QueryEscape(cleanRel))
+	doc, err := remoteHTTPJSON[remoteFileDoc](ctx, 15*time.Second, http.MethodGet, baseURL, token, path, nil)
+	if err != nil {
+		return WorkspaceDoc{}, err
+	}
+	out := WorkspaceDoc{
+		Name: doc.Name,
+		Path: doc.Path,
+	}
+	lower := strings.ToLower(doc.Name)
+	if doc.Kind == "image" || strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") || strings.HasSuffix(lower, ".webp") || strings.HasSuffix(lower, ".gif") {
+		rawPath := fmt.Sprintf("/api/workspaces/%s/raw?path=%s", url.PathEscape(wsID), url.QueryEscape(doc.Path))
+		rawBytes, ctype, rerr := remoteHTTPBytes(ctx, 20*time.Second, baseURL, token, rawPath)
+		if rerr != nil {
+			return WorkspaceDoc{}, rerr
+		}
+		if ctype == "" {
+			ctype = http.DetectContentType(rawBytes)
+		}
+		out.Kind = "image"
+		out.Image = "data:" + ctype + ";base64," + base64.StdEncoding.EncodeToString(rawBytes)
+		return out, nil
+	}
+	if strings.HasSuffix(lower, ".docx") {
+		out.Kind = "docx"
+		return out, nil
+	}
+	out.Kind = "md"
+	out.Text = doc.Content
+	return out, nil
+}
+
+func (a *App) remoteSaveWorkspaceFile(ctx context.Context, baseURL, token, ws, rel, content string) error {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/file", url.PathEscape(wsID))
+	_, err := remoteHTTPJSON[map[string]any](ctx, 15*time.Second, http.MethodPut, baseURL, token, path, map[string]any{
+		"path":            rel,
+		"content":         content,
+		"expectedModTime": 0,
+	})
+	return err
+}
+
+func (a *App) remoteDeleteWorkspaceFile(ctx context.Context, baseURL, token, ws, rel string) error {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/file?path=%s", url.PathEscape(wsID), url.QueryEscape(rel))
+	_, err := remoteHTTPJSON[map[string]any](ctx, 15*time.Second, http.MethodDelete, baseURL, token, path, nil)
+	return err
+}
+
+func (a *App) remoteRenameWorkspaceFile(ctx context.Context, baseURL, token, ws, oldRel, newRel string) (string, error) {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/file/rename", url.PathEscape(wsID))
+	res, err := remoteHTTPJSON[struct {
+		OK   bool   `json:"ok"`
+		Path string `json:"path"`
+	}](ctx, 15*time.Second, http.MethodPost, baseURL, token, path, map[string]string{
+		"oldPath": oldRel,
+		"newPath": newRel,
+	})
+	if err != nil {
+		return "", err
+	}
+	if res.Path != "" {
+		return res.Path, nil
+	}
+	return newRel, nil
+}
+
+func (a *App) remoteExportWorkspaceFile(ctx context.Context, baseURL, token, ws, rel string) (string, error) {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	cleanRel := normalizeRemoteRelPath(rel)
+	rawPath := fmt.Sprintf("/api/workspaces/%s/raw?path=%s&download=1", url.PathEscape(wsID), url.QueryEscape(cleanRel))
+	data, _, err := remoteHTTPBytes(ctx, 30*time.Second, baseURL, token, rawPath)
+	if err != nil {
+		return "", err
+	}
+	dst := a.uniqueExportPath(filepath.Base(cleanRel))
+	if err := os.WriteFile(dst, data, 0o644); err != nil {
+		return "", err
+	}
+	a.notifyExport(dst)
+	return dst, nil
 }

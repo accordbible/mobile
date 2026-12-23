@@ -24,7 +24,7 @@
 
 ## 2. 构建 Go 核心并同步 Capacitor iOS
 
-在 `/Users/admin/dev/biblematemobile` 运行：
+在 `/Users/admin/dev/mobile` 运行：
 
 1. **构建 `Mobilecore.xcframework`**：
    ```bash
@@ -71,13 +71,13 @@
 
 ## 5. 在 iOS / iPadOS 通过文件管理器添加数据与自定义资源
 
-iOS 应用采用沙盒隔离，会读取各自容器内的 `Documents/biblemate`，并通过 `UIFileSharingEnabled` 与 `LSSupportsOpeningDocumentsInPlace` 开放给**文件（Files）** App 访问：
+iOS 应用采用沙盒隔离，会读取各自容器内的 `Documents/accordbible`，并通过 `UIFileSharingEnabled` 与 `LSSupportsOpeningDocumentsInPlace` 开放给**文件（Files）** App 访问：
 1. 在 iPhone/iPad 打开**文件（Files）** App（或连接 Mac 后在 **访达（Finder）→ 设备 → 文件** 中打开）。
-2. 前往 **我的 iPad / 我的 iPhone → 同心圣经 → `biblemate/`**。
+2. 前往 **我的 iPad / 我的 iPhone → 同心圣经 → `accordbible/`**。
 3. 将文件放入对应子文件夹：
-   - `biblemate/data/` *（主要圣经、注释书、原文字典、语音等）*
-   - `biblemate/data_custom/` *（自定义 `.bible`、`.clause`、`.book`、`tagged_translations.sqlite` 等）*
-   - `biblemate/notes/` *（Markdown 笔记）*
+   - `accordbible/data/` *（主要圣经、注释书、原文字典、语音等）*
+   - `accordbible/data_custom/` *（自定义 `.bible`、`.clause`、`.book`、`tagged_translations.sqlite` 等）*
+   - `accordbible/notes/` *（Markdown 笔记）*
 4. 重启 App（或在设置中点击**重新扫描**）即可加载新增文件；或于首次启动时使用内置的 **Library Setup** 下载默认数据库。
 
 ---

@@ -6,7 +6,7 @@
 
 ## 深度链接（`accordbible://`）
 
-同心圣经 注册了 `accordbible://` URL 协议，并使用**单实例锁定（Single-Instance Lock）**（`com.eliranwong.biblematedesktop`），点击深度链接时会直接导向当前运行中的窗口。
+同心圣经 注册了 `accordbible://` URL 协议，并使用**单实例锁定（Single-Instance Lock）**（`org.accordbible.desktop`），点击深度链接时会直接导向当前运行中的窗口。
 
 ### 支持的参数
 深度链接参数与 同心圣经 Web 兼容：

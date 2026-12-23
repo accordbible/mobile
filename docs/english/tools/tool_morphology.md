@@ -1,31 +1,29 @@
 # Word Morphology
 
-The **Word Morphology** tool displays detailed grammatical parsing for every Hebrew and Greek word in a verse, backed by `morphology.sqlite` in memory for instant results. When the Bible on screen is a Septuagint edition, the same tool reads `morphologyLXX.sqlite`. An edition whose name ends in `-a` uses the alternate text.
+Inspect every Hebrew, Aramaic, or Greek word in a verse—card by card—with **Word Morphology** (`MorphologyTool.vue`). View manuscript forms, lemmas, glosses, transliterations, pronunciations, interactive parsing chips, one-tap lemma searches, and **XLSX spreadsheet export**.
 
 ---
 
-## How It Impacts Bible Study
+## Step-by-Step User Guide
 
-Translations often smooth over grammatical nuances that carry real theological weight:
-- **Greek Verb Tense, Voice & Mood**: Distinguish an aorist snapshot from a present continuous command, or a passive ("being filled with the Spirit") from an active verb.
-- **Hebrew Stems (Binyanim)**: See whether a Hebrew verb is *Qal* (simple), *Piel* (intensive), *Hiphil* (causative), or *Niphal* (passive/reflexive).
-- **Pronouns, Cases & Number**: Verify whether "you" is singular or plural, or how nouns relate in genitive and dative constructions.
+1. **Open Morphology**:
+   - **Left Drawer → Study Tools → Morphology**, or
+   - **Verse Context Menu → Morphology** on any verse.
+2. **Step Verse by Verse**: Use **Previous (`chevron_left`)** / **Next (`chevron_right`)** buttons or type any reference (e.g., `John 1:1`) to jump straight there. The header displays the total word count.
+3. **Inspect Each Word Card**:
+   - **Manuscript word & Lemma**: Tap the inflected word for its tooltip/audio, or tap the **lemma** link to open its full lexicon entry.
+   - **Gloss & Pronunciation**: View the interlinear gloss, spoken form, transliteration, and pronunciation guide.
+   - **Interactive Morphology Chips**: Tap orange parsing chips (part of speech, tense, voice, mood, case, number, gender, Hebrew stem) to select/combine grammatical criteria.
+4. **Search Matching Occurrences**: Tap the Bible buttons (`AHGB`, or Septuagint readers on LXX passages) under any word card to search that exact lemma/morphology across Scripture.
+5. **Copy or Export to Excel**: Tap **Download (`download`)** to **Copy** or export the full morphological table as **`.xlsx`**.
 
 ---
 
-## How to Use It
+## Developer Guide
 
-1. **Open**: Select **Morphology** from the Left Drawer, Tool Tab `+`, or a verse's **Context Menu**.
-2. **Select a Verse**: Enter any verse reference (e.g. `John 1:1` or `Genesis 1:1`), or enable **Sync** to follow your active Bible verse.
-3. **Filter by Grammatical Tag**: Use the tag filter to isolate specific parts of speech (e.g., Verbs, Nouns, Participles, Imperatives) or search for a specific lexical root. A morphology search highlights each matching word in a tagged Bible, using its `wh`, `wl`, or `w` id.
-4. **Open Lexicon & Concordance**: Each word card provides quick buttons (with hover tooltips):
-   - **Forms**: Open word forms & morphology in the `Morphology` lexicon.
-   - **By Form**: Open a concordance grouped by morphological form (`ConcordanceMorphology`).
-   - **By Book**: Open a concordance grouped by Bible book (`ConcordanceBook`).
-   - **Lexicon**: Open the full Strong's dictionary entry in **Lexicons**.
-5. **Play Audio**: Listen to BHS5 / OGNT word or lexeme pronunciation directly.
-6. **Export**: Export the verse's morphology table as **`.txt`**, **`.docx`**, or **`.xlsx`**.
-
-## Septuagint
-
-Open a Septuagint Bible, such as `LXX` or `ABT-LXX`, and turn on **Sync**. Morphology then lists the Greek words of that verse. Each word keeps its `wl` number, so the tooltip still names the Hebrew partner. **Forms** opens the `MorphologyLXX` lexicon. **Lexicon** opens the Strong's number, such as `G2316`. The search buttons are the Septuagint editions you have installed, and the hits follow Septuagint verse numbers. A search such as `L706192|Noun,%` uses the same file, and the breakdown chart includes these `L` searches. `LXX-a` and `ABT-LXX-a` read the alternate edition.
+| Aspect | Implementation |
+| :--- | :--- |
+| **Component** | [MorphologyTool.vue](../../../frontend/src/components/tools/MorphologyTool.vue) (284 lines) |
+| **Backend RPCs** | `GetMorphology(b, c, v, bible)`, `GetMorphologyBreakdown(query, books, chapter, bible)`, `GetParsingDescription(bible, code)`, `ExportXLSX(...)` |
+| **Backend Files** | `go/internal/db/morphology_search_cache.go` (tests: `morphology_hits_test.go`, `morphology_search_test.go`) |
+| **Typography** | Uses `<heb>` and `<grk>` tags styled with bundled `sileot.ttf` / `KoineGreek.ttf` fonts. |

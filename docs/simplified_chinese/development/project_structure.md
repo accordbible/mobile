@@ -1,7 +1,7 @@
 # 项目结构
 
 ```text
-biblematedesktop/
+accordbible-desktop/
 ├── main.go                 # Wails 入口、媒体中间件、可选本地 HTTP API
 ├── app.go                  # 暴露给 Vue 前端的 Go 绑定方法
 ├── app_update.go           # 应用内更新检查与可执行文件替换触发

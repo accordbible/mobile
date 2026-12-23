@@ -1,29 +1,25 @@
 # Book Analysis
 
-Understanding the big picture of a biblical book prevents taking individual verses out of context. **Book Analysis** provides structured whole-book scholarship for all 66 books.
+Explore structural **book outlines, literary overviews, historical backgrounds, themes, and key sections** for every book of the Bible—offline and synced to your current reading location.
 
 ---
 
-## Book Analysis
+## Step-by-Step User Guide
 
-### How It Impacts Bible Study
-Before preaching, teaching, or starting a multi-week study on a book, **Book Analysis** gives you the literary structure, historical setting, theological arc, and canonical placement in seconds—helping you interpret every chapter in light of the whole book.
+1. **Open Book Analysis**:
+   - **Left Drawer → Study Tools → Book Analysis**, or
+   - **Bible Reader → Book Tools (`collections_bookmark`)**, where individual analysis sections appear directly in the menu.
+2. **Browse Sections**: Switch between outline, author/date, themes, and structural breakdown sections for the active book.
+3. **Jump to Scripture**: Tap any verse or chapter reference inside the analysis to open it in **Area 1** (Bible Reader).
+4. **Pair with Study Tools**: Open **Book Analysis** alongside **Book Indexes** or **Bible Timelines** in **Multi-Tool Workspace** when starting a new book study.
 
-### The 10 Structured Sections
-For any of the 66 books of the Bible, Book Analysis organizes scholarship into 10 expandable sections:
-1. **Overview**
-2. **Outline** (rendered as nested lists with clickable verse links)
-3. **Logical Flow**
-4. **Historical Setting**
-5. **Themes**
-6. **Keywords**
-7. **Theology**
-8. **Canonical Placement**
-9. **Practical Living**
-10. **Summary**
+---
 
-### How to Use It
-- **Open**: Select **Book Analysis** from the Left Drawer, Tool Tab `+`, or the Bible toolbar's **Book menu** (opening from the Book menu can jump straight to a specific section).
-- **Navigate**: Use the Book Picker dropdown to switch to any of the 66 books.
-- **Click Verses**: Every verse reference in the outline or body opens directly in the Bible pane.
-- **Export**: Copy or export all 10 sections cleanly as **`.txt`** or **`.docx`**.
+## Developer Guide
+
+| Aspect | Implementation |
+| :--- | :--- |
+| **Frontend View** | [ReferenceToolsView.vue](../../../frontend/src/components/tools/ReferenceToolsView.vue) (tab title: `Analysis`) |
+| **Backend RPCs** | `GetBookAnalysis(b int) []string`, `GetOutlineChapters(kind string)`, `GetOutlineChapter(kind string, rowID int)` |
+| **Backend Tests** | `go/internal/db/outline_test.go` |
+| **Event Handling** | Clickable references inside returned HTML are handled by [useBibleEvents.ts](../../../frontend/src/composables/useBibleEvents.ts). |

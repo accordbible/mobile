@@ -83,7 +83,7 @@ func writeZipFile(file *zip.File, target string) error {
 // installZip extracts an archive into parent, replacing each top-level
 // entry only after the zip has been read successfully.
 func installZip(zipPath, parent string) error {
-	stage, err := os.MkdirTemp("", "biblemate-unzip-*")
+	stage, err := os.MkdirTemp("", "accordbible-unzip-*")
 	if err != nil {
 		return err
 	}
@@ -189,7 +189,7 @@ func keepWorkspaceFile(rel string, destExists bool) bool {
 		root = rel[:i]
 	}
 	switch root {
-	case "notes", "export", "data", "data_custom":
+	case "studies", "images", "notes", "export", "biblemate", "data", "data_custom":
 		return !destExists
 	default:
 		return true

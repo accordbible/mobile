@@ -1,48 +1,54 @@
 # Bible Translations & Reader Features
 
-AccordBible renders standard and tagged Bible translations with typographic care while connecting every verse number and word to the entire study library.
+The **Bible Reader** (`BibleReaderView.vue`) is the heart of **AccordBible Mobile**. It supports **100+ offline translations**, parallel reading, study-book introductions, reverse interlinear glosses, inline note markers, verse highlights, and rich book/chapter/verse action menus.
 
 ---
 
-## How It Impacts Bible Study
+## Step-by-Step User Guide
 
-Good typography and instant contextual actions remove friction from reading:
-- **Prose paragraphs and poetry indentation** help you see narrative flow and Hebrew parallelism rather than isolated verse fragments.
-- **One-click verse menus** let you jump straight from reading into commentaries, cross-references, morphology, notes, or AI agents without typing a single reference.
-- **Color-coded verse highlights** let you mark key verses, promises, doctrines, and prayers locally across sessions.
+### 1. Switching Translations
+- **Toolbar Selector (`BibleSelector.vue`)**: Tap the version abbreviation (e.g., `NET`, `KJV`, `AHGB-Int`) to choose from grouped **Original languages** and **Translations**—filterable by code or full title.
+- **Left Drawer (`LeftDrawer.vue`)**: Tap your pinned **Primary** or **Secondary** Bible, or flip the **Bible Area / Tool Area** toggle at the top of the drawer to open a second translation in Area 2 for side-by-side parallel reading.
+- **More Bibles (`BibleSelectionDialog.vue`)**: Opens a full picker (with optional compact **Bible Grid** mode via **Settings → Toggle Features → Bible Grid**).
+
+### 2. Navigating Books, Chapters & Verses
+- Use the **Book**, **Chapter**, and **Verse** selectors in the reader toolbar. Typing in the Book menu matches abbreviations and full names across **English**, **Traditional Chinese**, and **Simplified Chinese**.
+- Swipe/scroll seamlessly through the chapter. On phones, tap the **Focus Mode** button to hide toolbars for distraction-free reading.
+
+### 3. Parallel Reading & Version Swap
+- **In Area 1**: Tap the **Parallel Split** icon (`vertical_split`) in the reader toolbar to open a parallel translation in Area 2, synced to the same chapter.
+- **In Area 2**: When viewing a Bible in Area 2, tap the **Swap Versions** icon (`swap_horiz`) to instantly swap Area 1 and Area 2 translations.
+
+### 4. Book Tools Menu (`collections_bookmark`)
+Highlighted in secondary color when you have a saved Book Note:
+- **Bible Timelines** & **Introduction** (when the active study Bible includes a book introduction article)
+- **Book Analysis sections**
+- **Book Study** (multi-tool launch), **Book Indexes**, and **Book Note**
+
+### 5. Chapter Tools Menu (`list_alt`)
+Highlighted in secondary color when you have a saved Chapter Note:
+- **Copy Chapter** & **Bookmark Chapter**
+- **Bible Audio** & **Bible Podcast**
+- **Chapter Comparison** & **Chapter Summary**
+- **Chapter Map** & **Chapter Journey**
+- **Chapter Study** (multi-tool launch), **Chapter Indexes**, **Chapter Note**, and **Add to Notepad**
+
+### 6. Verse Tools & Context Menu (`format_list_bulleted` or tap a verse number)
+Opens [VerseContextMenu.vue](selection_and_context_menu.md) for Copy, Bookmark, Audio, X-Refs, TSKe, Commentary, Journey, Morphology, Verse Comparison, Verse Deep Dive, Passage Overview, Verse Indexes, Verse Note, Add to Notepad, Quote in Agents, and **Highlight Colors**.
+
+### 7. Reverse Interlinear & Note Markers
+- Toggle **Settings → Toggle Features → Reverse Interlinear** to overlay original-language glosses on supported translations (and **Larger Interlinear** for easier touch reading).
+- Toggle **Settings → Toggle Features → Note Markers** to show inline indicators on verses with saved notes.
 
 ---
 
-## Reader Formatting & Text Features
+## Developer Guide
 
-- **Paragraphs & Section Headings**: Continuous prose paragraphs with clear pericope/section headings where supported by the translation.
-- **Poetry & Red-Letter Text**: Poetic sections (Psalms, Proverbs, Prophets) preserve line indentation; words of Jesus appear in red-letter styling when tagged in the translation.
-- **Inline Footnotes & Cross-References**: Clickable footnote markers and cross-reference links open directly without losing your place.
-- **Compact Passage Selector & 3-Section Bible Menu**: Each Bible and Parallel Bible tab displays a compact icon button (`ASV · Jer 32:9`) between the previous/next chapter arrows. Clicking it opens the Bible Selection dialog, which dynamically adapts to the chosen module across **Old Testament**, **New Testament**, and **Apocrypha** sections—hiding empty sections and loading the exact books, chapters, and verses present in that Bible (including `LXX` and `*-a` editions).
-- **Note Indicators**: Verses with saved personal Markdown notes display a clickable note badge; the **Book Tools** (`collections_bookmark`) and **Chapter Tools** (`list_alt`) header icons also highlight in the secondary accent color when a Book Note or Chapter Note is saved.
-
----
-
-## Verse Context Menu & Highlighting
-
-Click any **verse number** (or right-click a verse) to open the **Verse Context Menu**:
-- **Open in Tools**: Jump straight to *Commentary*, *Cross-references*, *Treasury (TSKe)*, *Morphology*, *Verse Indexes*, *Verse Comparison*, or *Notes* for that exact verse.
-- **Quote in AccordBible Agents**: Send the verse text and reference directly to the **AccordBible Agents** prompt box.
-- **Highlight Verse**: Apply or clear one of four semantic highlight colors (saved in `~/accordbible/accordbible.json`):
-  - **Yellow**: Key Verse
-  - **Green**: Promise
-  - **Blue**: Doctrine
-  - **Pink**: Prayer
-- **Copy Verse / Reference**: Copy formatted text with citation.
-
----
-
-## Chapter & Book Menus & Native Exports
-
-From the Bible pane header and tool menus:
-- **Open Parallel Bible in Tool Area**: Opens your **Primary Bible** in the Tool Area (or your **Secondary Bible** if the Primary Bible is already active in the Bible Area).
-- **Swap Bible Versions** (`swap_horiz` icon in Tool Area Bible tabs): Swaps the Bible versions currently displayed in the Bible Area and Tool Area without changing the active layout.
-- **Left Drawer → Bible Translation**: Opens your **Primary Bible** in the selected target area (**Bible Area** or **Tool Area**), unless the **Primary Bible** is already open in the active Bible tab of the opposite area—in which case it opens your **Secondary Bible**.
-- **Book Tools** (`collections_bookmark` icon): Open *Bible Timelines*, *Introduction* (when available), *Book Analysis* sections, *Book Study*, *Book Indexes*, or *Book Note* for the current book.
-- **Chapter Tools** (`list_alt` icon): Open *Copy Chapter*, *Bookmark Chapter*, *Bible Audio*, *Bible Podcast*, *Chapter Comparison*, *Chapter Summary*, *Chapter Map*, *Chapter Journey*, *Chapter Study*, *Chapter Indexes*, *Chapter Note*, or *Add to Notepad*.
-- **Verse Tools** (`format_list_bulleted` icon) & **Native Exports**: Open the Verse Context Menu or export the current chapter as **`.txt`** or **`.docx`**.
+| Aspect | Implementation |
+| :--- | :--- |
+| **Components** | [BibleReaderView.vue](../../../frontend/src/components/bibles/BibleReaderView.vue), [BibleSelector.vue](../../../frontend/src/components/common/BibleSelector.vue), [BibleSelectionDialog.vue](../../../frontend/src/components/common/BibleSelectionDialog.vue) |
+| **Option & Canon Logic** | [bibleOptions.ts](../../../frontend/src/utils/bibleOptions.ts) — `renameBible()`, `bibleContainingBook()` (prevents NT refs in LXX-only readers and LXX-only refs like Baruch/Sirach in Protestant canons), `groupedBibleOptions()`, `bookMatches()`. |
+| **Backend RPCs** | `GetBibleChapterHTML(bible, b, c)`, `GetBibleChapterVerses(bible, b, c)`, `GetBibleBookList(bible)`, `GetBibleChapterList(bible, b)`, `GetBibleVerseList(bible, b, c)`, `GetStudyArticle(bible, book)`, `HasStudyArticle(bible, book)`, `GetReverseInterlinear(bible, b, c)`. |
+| **Backend Packages** | `go/internal/db/bibles.go`, `go/internal/db/reverse_interlinear.go`, `go/internal/parser/html_tags.go`. |
+| **Event Delegation** | [useBibleEvents.ts](../../../frontend/src/composables/useBibleEvents.ts) handles clicks on verse numbers, Strong's links, note markers, and word notes inside rendered HTML. |
+| **Media URL Rewriting** | `rewriteMediaURLs()` in [go/mobile_runtime.go](../../../go/mobile_runtime.go) ensures embedded images/audio load over the ephemeral loopback port. |

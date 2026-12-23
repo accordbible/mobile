@@ -13,9 +13,9 @@ var (
 	server *mobileapp.Server
 )
 
-// StartServer starts the embedded BibleMate Go HTTP + WebSocket engine on 127.0.0.1
-// using baseDir (e.g. /storage/emulated/0/Documents/biblemate on Android or
-// app Documents/biblemate on iOS) and returns the base URL (e.g. http://127.0.0.1:54321).
+// StartServer starts the embedded AccordBible Go HTTP + WebSocket engine on 127.0.0.1
+// using baseDir (e.g. /storage/emulated/0/Documents/accordbible on Android or
+// app Documents/accordbible on iOS) and returns the base URL (e.g. http://127.0.0.1:54321).
 func StartServer(baseDir string) (string, error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -48,7 +48,7 @@ func StopServer() {
 	}
 }
 
-// AcceptDeepLink forwards an incoming biblemate:// URL from Android/iOS into the running engine.
+// AcceptDeepLink forwards an incoming accordbible:// URL from Android/iOS into the running engine.
 func AcceptDeepLink(rawURL string) {
 	mu.Lock()
 	s := server

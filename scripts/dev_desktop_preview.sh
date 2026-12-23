@@ -2,10 +2,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BASE_DIR="${1:-$HOME/biblemate}"
+BASE_DIR="${1:-$HOME/accordbible}"
 
-echo "Starting AccordBible Go mobile server (base-dir: $BASE_DIR) on http://127.0.0.1:33356 ..."
-(cd "$ROOT/go" && go run ./cmd/server --base-dir "$BASE_DIR" --addr "127.0.0.1:33356") &
+echo "Starting AccordBible Mobile loopback dev preview (base-dir: $BASE_DIR) on http://127.0.0.1:33356 ..."
+(cd "$ROOT/go" && go run ./cmd/devpreview --base-dir "$BASE_DIR" --port 33356) &
 GO_PID=$!
 trap 'kill $GO_PID 2>/dev/null || true' EXIT
 

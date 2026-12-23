@@ -9,7 +9,7 @@
 伺服器電腦（Mac、Linux 或雲端主機）只需要準備 **3 樣東西**：
 
 ### 1. Go（程式執行環境）
-用來編譯並執行輕量級的 `biblemate-server`。
+用來編譯並執行輕量級的 `accordbible-agent-server`。
 
 - **macOS**（透過 Homebrew）：
   ```bash
@@ -52,18 +52,18 @@
 ### 步驟 1：下載專案
 ```bash
 git clone https://github.com/accordbible/mobile.git
-cd biblematemobile/go
+cd mobile/go
 ```
 
 ### 步驟 2：編譯伺服器程式
 ```bash
-go build -o biblemate-server ./cmd/server
+go build -o accordbible-agent-server ./cmd/server
 ```
 
 ### 步驟 3：設定連線密碼（Token）並啟動伺服器
 將 `my-secret-password` 換成您自己設定的密碼：
 ```bash
-BIBLEMATE_SERVER_TOKEN="my-secret-password" ./biblemate-server --addr 0.0.0.0:33356
+ACCORDBIBLE_SERVER_TOKEN="my-secret-password" ./accordbible-agent-server --addr 0.0.0.0:33356
 ```
 看到以下訊息即代表啟動成功：
 ```text
@@ -71,7 +71,7 @@ BIBLEMATE_SERVER_TOKEN="my-secret-password" ./biblemate-server --addr 0.0.0.0:33
 ```
 **請保持此終端機視窗開啟**（Linux 伺服器可設定為背景服務，見下方選項 C）。
 
-> **macOS 防火牆提示**：若跳出「是否允許 `biblemate-server` 接受傳入的網路連線？」，請點選 **允許（Allow）**。
+> **macOS 防火牆提示**：若跳出「是否允許 `accordbible-agent-server` 接受傳入的網路連線？」，請點選 **允許（Allow）**。
 
 ### 步驟 4：確認伺服器正常運作
 在同一台電腦的瀏覽器打開 `http://127.0.0.1:33356/health`，看到 `"ok": true` 即表示成功。
@@ -97,7 +97,7 @@ BIBLEMATE_SERVER_TOKEN="my-secret-password" ./biblemate-server --addr 0.0.0.0:33
 3. 在手機 **Settings → Remote Agent Server** 填入 `http://100.88.12.34:33356` 與您的 Token，點擊 **Save** 即可（流量自動加密）。
 
 ### 選項 C：Linux / Google Cloud 虛擬機 24 小時常駐 + HTTPS
-1. 設定 `systemd` 服務 `/etc/systemd/system/biblemate-agent.service`：
+1. 設定 `systemd` 服務 `/etc/systemd/system/accordbible-agent.service`：
    ```ini
    [Unit]
    Description=同心聖經 Remote Agent Server
@@ -105,17 +105,17 @@ BIBLEMATE_SERVER_TOKEN="my-secret-password" ./biblemate-server --addr 0.0.0.0:33
 
    [Service]
    User=youruser
-   WorkingDirectory=/home/youruser/biblematemobile/go
-   Environment="BIBLEMATE_SERVER_TOKEN=your-strong-random-token"
+   WorkingDirectory=/home/youruser/mobile/go
+   Environment="ACCORDBIBLE_SERVER_TOKEN=your-strong-random-token"
    Environment="HOME=/home/youruser"
-   ExecStart=/home/youruser/biblematemobile/go/biblemate-server --addr 127.0.0.1:33356
+   ExecStart=/home/youruser/mobile/go/accordbible-agent-server --addr 127.0.0.1:33356
    Restart=always
    RestartSec=3
 
    [Install]
    WantedBy=multi-user.target
    ```
-   啟用服務：`sudo systemctl daemon-reload && sudo systemctl enable --now biblemate-agent`
+   啟用服務：`sudo systemctl daemon-reload && sudo systemctl enable --now accordbible-agent`
 2. 使用 **Caddy** 自動申請免費 HTTPS 憑證（`/etc/caddy/Caddyfile`）：
    ```caddy
    agent.yourdomain.com {
@@ -135,7 +135,7 @@ adb reverse tcp:33356 tcp:33356
 
 ## 第四部分：運作原理（架構、技能、聖經資料與即時串流）
 
-了解 **同心聖經 Mobile** 與 `biblemate-server` 如何分工，能幫助您明白為何特定檔案必須放在伺服器上，也能讓後續排查問題更加容易。
+了解 **同心聖經 Mobile** 與 `accordbible-agent-server` 如何分工，能幫助您明白為何特定檔案必須放在伺服器上，也能讓後續排查問題更加容易。
 
 ### 1. 手機端與伺服器端的分工
 
@@ -144,7 +144,7 @@ adb reverse tcp:33356 tcp:33356
 | **App 介面與設定** | **手機／平板** | 儲存 Remote Agent Server URL 與 Token。 |
 | **離線 `/` 指令查詢**（`/bible`、`/commentary`、`/lexicon`、`/search`、`/summary`、`/analysis`、`/testimony`） | **手機／平板** | 直接查詢手機本機的 SQLite 資料庫——即使開啟飛航模式、不連伺服器也能使用。 |
 | **直連 API Key AI 對話**（Gemini / OpenAI / Grok / DeepSeek / Ollama） | **手機／平板** | 若有設定 API Key，由手機直接向 AI 服務商發送請求。 |
-| **AI CLI 代理**（`agy`、`claude`、`grok`、`codex`） | **伺服器** | 手機作業系統的沙盒限制無法直接執行桌面版 CLI，因此手機會將代理請求轉發給 `biblemate-server`。 |
+| **AI CLI 代理**（`agy`、`claude`、`grok`、`codex`） | **伺服器** | 手機作業系統的沙盒限制無法直接執行桌面版 CLI，因此手機會將代理請求轉發給 `accordbible-agent-server`。 |
 | **代理角色、技能（`SKILL.md`）與斜線指令** | **伺服器** | 從伺服器磁碟上的 `~/accordbible/` 掃描並讀取。 |
 | **代理查詢用聖經資料與 Python 腳本** | **伺服器** | 如 `bible_retriever.py` 等腳本會查詢伺服器上的 `~/accordbible/data/`。 |
 | **儲存的研經筆記與生成圖片** | **伺服器** | 由 CLI 寫入伺服器上的 `~/accordbible/biblemate/*.md` 與 `~/accordbible/images/`。 |
@@ -169,7 +169,7 @@ adb reverse tcp:33356 tcp:33356
    - `../data/`（`~/accordbible/data/`）：存放代理查詢經文、註釋或原文字典時所需的資料庫。
 
 2. **技能與角色探索（`GetAgentCatalog`）**：
-   當您在手機打開 **AI** 分頁並選擇代理後端時，手機會向 `biblemate-server` 發送 `POST /rpc/GetAgentCatalog`。伺服器會掃描自己磁碟上的 `~/accordbible/<agent-folder>/`，並**只回傳目錄中繼資料**（角色名稱與簡介、技能名稱、指令名稱）給手機以下拉選單顯示。實際的 `SKILL.md` 與 `agents.md` 檔案**不會**被下載到手機端。
+   當您在手機打開 **AI** 分頁並選擇代理後端時，手機會向 `accordbible-agent-server` 發送 `POST /rpc/GetAgentCatalog`。伺服器會掃描自己磁碟上的 `~/accordbible/<agent-folder>/`，並**只回傳目錄中繼資料**（角色名稱與簡介、技能名稱、指令名稱）給手機以下拉選單顯示。實際的 `SKILL.md` 與 `agents.md` 檔案**不會**被下載到手機端。
 
 3. **提示詞執行（`StreamWorkspacePrompt`）**：
    當您送出訊息時，手機只會傳送提示詞文字以及所選的 `persona` 與 `skill` 名稱（例如 `"Auto"` 或 `"bible"`）。在伺服器端：
@@ -181,10 +181,10 @@ adb reverse tcp:33356 tcp:33356
 
 ### 3. 即時串流（Streaming）運作原理（WebSocket + HTTP RPC）
 
-`biblemate-server` 採用**雙通道設計**，將思考過程、工具執行紀錄與回覆文字即時串流回手機：
+`accordbible-agent-server` 採用**雙通道設計**，將思考過程、工具執行紀錄與回覆文字即時串流回手機：
 
 ```text
-手機端（Mobile App）                                 伺服器端（biblemate-server）
+手機端（Mobile App）                                 伺服器端（accordbible-agent-server）
 ──────────────────                                 ─────────────────────────
 1. 建立 WebSocket： ws(s)://<server>/events   ───▶  訂閱 App 內部事件匯流排
 2. 發送 HTTP POST：/rpc/StreamWorkspacePrompt ──▶  啟動 CLI（agy/claude/grok/codex）
@@ -206,7 +206,7 @@ adb reverse tcp:33356 tcp:33356
    - 點擊 **Stop（停止）** 時，手機會中斷本地 WebSocket 監聽，並發送 `POST /rpc/CancelAIChat` 通知伺服器終止 CLI 子行程。
    - 開啟 **新對話（New Chat）** 時，會發送 `POST /rpc/ClearAgentSession`，讓伺服器清除該後端儲存的 CLI Session ID，下次提問即從頭開始。
 
-> **反向代理注意事項（Caddy / Nginx / Cloudflare）**：由於串流同時依賴 **WebSocket（`/events`）** 與**長連線 HTTP POST（`/rpc/StreamWorkspacePrompt`）**，若在 `biblemate-server` 前方架設反向代理，必須允許 WebSocket 升級（Upgrade）並避免過短的請求逾時設定。Caddy 的 `reverse_proxy` 預設已自動支援這兩項需求。
+> **反向代理注意事項（Caddy / Nginx / Cloudflare）**：由於串流同時依賴 **WebSocket（`/events`）** 與**長連線 HTTP POST（`/rpc/StreamWorkspacePrompt`）**，若在 `accordbible-agent-server` 前方架設反向代理，必須允許 WebSocket 升級（Upgrade）並避免過短的請求逾時設定。Caddy 的 `reverse_proxy` 預設已自動支援這兩項需求。
 
 ---
 
@@ -216,5 +216,5 @@ adb reverse tcp:33356 tcp:33356
 |---|---|
 | **清單仍顯示 `(Not installed)`** | 確認伺服器啟動參數為 `--addr 0.0.0.0:33356`（非 `127.0.0.1`），且網址與 Token 完全一致。 |
 | **電腦本機正常，手機 Wi-Fi 連不到** | 路由器可能開啟了「用戶端隔離（AP Isolation）」，或電腦防火牆擋住 `33356` 埠；改用 **Tailscale（選項 B）** 最省事。 |
-| **顯示 `unauthorized`** | 手機設定的 `Remote Agent Token` 與伺服器的 `BIBLEMATE_SERVER_TOKEN` 不符。 |
-| **顯示 `address already in use`** | 已有另一個 `biblemate-server` 在執行中，請先 `pkill biblemate-server` 後重啟。 |
+| **顯示 `unauthorized`** | 手機設定的 `Remote Agent Token` 與伺服器的 `ACCORDBIBLE_SERVER_TOKEN` 不符。 |
+| **顯示 `address already in use`** | 已有另一個 `accordbible-agent-server` 在執行中，請先 `pkill accordbible-agent-server` 後重啟。 |

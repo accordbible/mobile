@@ -24,7 +24,7 @@ Step-by-step instructions to build, sideload, and troubleshoot **AccordBible** o
 
 ## 2. Build the Go Core & Sync Capacitor iOS
 
-From `/Users/admin/dev/biblematemobile`:
+From `/Users/admin/dev/mobile`:
 
 1. **Build `Mobilecore.xcframework`**:
    ```bash
@@ -71,13 +71,13 @@ On first install with a development/Personal Team certificate, tapping the app s
 
 ## 5. Adding AccordBible Data & Custom Files on iOS / iPadOS
 
-iOS apps are sandboxed and read from their own `Documents/biblemate` container, which is exposed to the **Files** app (`UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`):
+iOS apps are sandboxed and read from their own `Documents/accordbible` container, which is exposed to the **Files** app (`UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`):
 1. Open the **Files** app on your iPhone/iPad (or **Finder → iPad/iPhone → Files** when plugged into your Mac).
-2. Browse to **On My iPad / On My iPhone → AccordBible → `biblemate/`**.
+2. Browse to **On My iPad / On My iPhone → AccordBible → `accordbible/`**.
 3. Drop your files into the corresponding subfolders:
-   - `biblemate/data/` *(main Bibles, commentaries, lexicons, audio, etc.)*
-   - `biblemate/data_custom/` *(custom `.bible`, `.clause`, `.book`, `tagged_translations.sqlite`, etc.)*
-   - `biblemate/notes/` *(Markdown notes)*
+   - `accordbible/data/` *(main Bibles, commentaries, lexicons, audio, etc.)*
+   - `accordbible/data_custom/` *(custom `.bible`, `.clause`, `.book`, `tagged_translations.sqlite`, etc.)*
+   - `accordbible/notes/` *(Markdown notes)*
 4. Restart the app (or tap **Rescan** in Settings) to load the newly added files, or let the built-in **Library Setup** download the default libraries on first launch.
 
 ---

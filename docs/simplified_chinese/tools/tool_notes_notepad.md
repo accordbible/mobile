@@ -1,6 +1,6 @@
 # 笔记、笔记本与 Google Drive 同步
 
-**同心圣经** 采用**本地优先（Local-First）**设计存储您的研经笔记：每则笔记皆以标准 **Markdown（`.md`）** 文件保存在设备本地（Android 为 `Documents/biblemate/notes/`；iOS 为 Apple **“文件”** App 中的 **我的 iPhone / iPad → 同心圣经 → notes/**），并支持可选的 Google Drive 双向同步与 `.zip` 备份归档。
+**同心圣经** 采用**本地优先（Local-First）**设计存储您的研经笔记：每则笔记皆以标准 **Markdown（`.md`）** 文件保存在设备本地（Android 为 `Documents/accordbible/notes/`；iOS 为 Apple **“文件”** App 中的 **我的 iPhone / iPad → 同心圣经 → notes/**），并支持可选的 Google Drive 双向同步与 `.zip` 备份归档。
 
 ---
 

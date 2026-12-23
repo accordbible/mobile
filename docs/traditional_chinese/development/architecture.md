@@ -37,7 +37,7 @@ flowchart LR
 - `/dbimage/` — 即時從 `images.sqlite` 擷取的圖片 Blob
 
 ### 3. 單實例鎖定與深層連結
-`main.go` 設定了 `SingleInstanceLock`（`com.eliranwong.biblematedesktop`）與 macOS `OnUrlOpen`。啟動第二個實例或點擊 `accordbible://` 連結時，會透過 `AcceptDeepLink` / `AcceptDeepLinkArgs` 將 URL 轉送至目前開啟的視窗。
+`main.go` 設定了 `SingleInstanceLock`（`org.accordbible.desktop`）與 macOS `OnUrlOpen`。啟動第二個實例或點擊 `accordbible://` 連結時，會透過 `AcceptDeepLink` / `AcceptDeepLinkArgs` 將 URL 轉送至目前開啟的視窗。
 
 ### 4. 應用程式內自動更新（`app_update.go`、`internal/update/`）
 比對目前作業系統與架構對應的 GitHub 發佈壓縮檔，下載並安全替換執行檔（`swap_unix.go` / `swap_windows.go`）後重新啟動。

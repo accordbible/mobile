@@ -1461,7 +1461,7 @@ func hastingsTitles() hastingsIndex {
 		if err != nil {
 			return
 		}
-		conn, err := OpenReadOnly(home + "/biblemate/data/data/encyclopedia.data")
+		conn, err := OpenReadOnly(home + "/accordbible/data/data/encyclopedia.data")
 		if err != nil {
 			return
 		}

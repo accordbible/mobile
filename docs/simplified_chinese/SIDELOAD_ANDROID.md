@@ -53,7 +53,7 @@
 
 ## 3. 构建并侧载 APK
 
-在项目根目录（`/Users/admin/dev/biblematemobile`）运行：
+在项目根目录（`/Users/admin/dev/mobile`）运行：
 
 ```bash
 ./scripts/build_android_apk.sh
@@ -70,17 +70,17 @@ ADB=/opt/homebrew/share/android-commandlinetools/platform-tools/adb
 $ADB install -r frontend/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### 通过文件管理器添加数据与自定义资源（`Documents/biblemate`）
+### 通过文件管理器添加数据与自定义资源（`Documents/accordbible`）
 
-授予 `MANAGE_EXTERNAL_STORAGE` 权限后，同心圣经 会直接读取 `/storage/emulated/0/Documents/biblemate`：
+授予 `MANAGE_EXTERNAL_STORAGE` 权限后，同心圣经 会直接读取 `/storage/emulated/0/Documents/accordbible`：
 1. 先通过 `adb`（或在手机 **设置 → 应用 → 同心圣经 → 权限／所有文件访问权限**）授予所有文件访问权限：
    ```bash
    $ADB shell appops set org.accordbible.mobile MANAGE_EXTERNAL_STORAGE allow
    ```
 2. 使用 Android **文件** App（或通过 USB 文件传输从电脑）将文件复制到对应文件夹：
-   - `Documents/biblemate/data/` *（主要圣经、注释书、原文字典、语音等）*
-   - `Documents/biblemate/data_custom/` *（自定义 `.bible`、`.clause`、`.book`、`tagged_translations.sqlite` 等）*
-   - `Documents/biblemate/notes/` *（Markdown 笔记）*
+   - `Documents/accordbible/data/` *（主要圣经、注释书、原文字典、语音等）*
+   - `Documents/accordbible/data_custom/` *（自定义 `.bible`、`.clause`、`.book`、`tagged_translations.sqlite` 等）*
+   - `Documents/accordbible/notes/` *（Markdown 笔记）*
 3. 重启 App（或在设置中点击**重新扫描**）即可加载新增的文件。
 
 ### 启动或重新加载应用
@@ -102,5 +102,5 @@ $ADB install -r frontend/android/app/build/outputs/apk/debug/app-debug.apk
 | **Gradle 错误：`Cannot find a Java installation ... languageVersion=21`** | Capacitor 7 需要 Java 21。 | 安装 `openjdk@21` 并设置 `JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home`。 |
 | **Manifest 合并错误：`minSdkVersion 23 cannot be smaller than 26`** | `accordbible.aar` 使用 `-androidapi 26` 构建。 | 在 `frontend/android/variables.gradle` 保持 `minSdkVersion = 26`。 |
 | **`adb devices` 显示 `unauthorized` 或为空** | 尚未确认 USB 调试授权或使用了仅充电线。 | 解锁手机并接受 RSA 指纹弹窗，或将 USB 模式切换为**文件传输**。 |
-| **App 找不到 `Documents/biblemate` 数据** | Android 分区存储限制需要 `MANAGE_EXTERNAL_STORAGE` 权限。 | 运行 `adb shell appops set org.accordbible.mobile MANAGE_EXTERNAL_STORAGE allow`，或在应用信息中允许**所有文件访问权限**。 |
+| **App 找不到 `Documents/accordbible` 数据** | Android 分区存储限制需要 `MANAGE_EXTERNAL_STORAGE` 权限。 | 运行 `adb shell appops set org.accordbible.mobile MANAGE_EXTERNAL_STORAGE allow`，或在应用信息中允许**所有文件访问权限**。 |
 | **查看实时 App／WebView 日志** | 排查启动或 JS/Go 问题。 | 运行 `adb logcat -s Capacitor:V 同心圣经Core:V AndroidRuntime:E chromium:V`。 |

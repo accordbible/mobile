@@ -106,7 +106,7 @@ func (g *googleDrive) Put(ctx context.Context, id, name, body string) (string, e
 		method = http.MethodPatch
 	}
 	metaJSON, _ := json.Marshal(meta)
-	boundary := "biblemate-note"
+	boundary := "accordbible-note"
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "--%s\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n%s\r\n", boundary, metaJSON)
 	fmt.Fprintf(&buf, "--%s\r\nContent-Type: application/json\r\n\r\n%s\r\n--%s--", boundary, body, boundary)

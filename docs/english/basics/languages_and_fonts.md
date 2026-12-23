@@ -1,38 +1,42 @@
 # Languages, Fonts & Appearance
 
-AccordBible is designed for long, comfortable study sessions in English, Chinese, Hebrew, and Greek.
+AccordBible Mobile is built from the ground up for **English**, **Traditional Chinese (繁體中文)**, and **Simplified Chinese (简体中文)**—with bundled biblical **Hebrew** and **Greek** fonts for crisp offline rendering on every Android and iOS device.
 
 ---
 
-## UI Localization
+## Step-by-Step User Guide
 
-Switch the interface language anytime in **Settings → General → UI Language**:
-
-- **English** (`eng`)
-- **繁體中文 — Traditional Chinese** (`tc`)
-- **简体中文 — Simplified Chinese** (`sc`)
-
-Changing the UI language updates menus, toolbars, tool labels, book names, dialogs, and localized default commentaries (`AIC`, `AIC_tc`, `AIC_sc`).
-
----
-
-## Original-Language & Reading Fonts
-
-AccordBible bundles specialized fonts directly inside the application so biblical Hebrew and Koine Greek render crisply without installing system fonts:
-
-- **Hebrew**: `SILEOT` (`sileot.ttf` / `sileotsr.ttf`) — Full support for vowel points (niqqud), cantillation marks, and Right-to-Left (`RTL`) layout in `AHGB`, `AHGB-Int`, `AHGB-Par`, `AHGB-Dis`, `AHGB-Lin`, and Lexicons.
-- **Greek**: `KoineGreek` (`KoineGreek.ttf`) — Polytonic Greek accents, breathings, and iota subscripts.
-- **UI & Prose**: `Nunito` (`nunito-v16-latin-regular.woff2`) paired with clean system sans-serif and CJK fallbacks.
+1. **Change UI Language**:
+   - Open **Settings → Appearance → Language** and choose **English**, **繁體中文**, or **简体中文**.
+   - Book names, menus, tool labels, and Documentation links switch automatically.
+2. **Customize Colors & Dark Mode**:
+   - Toggle **Settings → Toggle Features → Dark Mode**.
+   - Pick custom **Primary**, **Secondary**, and **Negative** theme colors under **Settings → Appearance**.
+3. **Pronunciation Accents**:
+   - Set **English Accent** (`American` / `British`) and **Chinese Accent** (`Mandarin` / `Cantonese`) for offline word lookup TTS.
+4. **Interlinear Readability**:
+   - Enable **Settings → Toggle Features → Larger Interlinear** if superscript glosses feel too small on a phone screen.
 
 ---
 
-## Font Scaling & Theme Colors
+## Bundled Offline Typography
 
-In **Settings → Appearance**:
+No internet font downloads are required—original-language fonts are packaged directly inside the app:
 
-- **Font Size (`%`)**: Scale Bible and study tool text comfortably (default `100%`).
-- **Dark Mode**: Toggle between Dark Mode (default, optimized for low-eye-strain study) and Light Mode in **Settings → Appearance → Dark Mode**. Legacy commentary HTML colors (brown, navy, maroon, green ink, and pastel table cells) are automatically adapted for legibility in Dark Mode.
-- **Custom Theme Colors**: Customize:
-  - **Primary Color** (default `#827e67`)
-  - **Secondary Color** (default `#b8b158`)
-  - **Negative / Accent Color** (default `#ff384f`)
+| Font File | Script |
+| :--- | :--- |
+| `KoineGreek.ttf` | Polytonic biblical Greek (`OGNT`, `ARLXX`, lexicons, morphology) |
+| `sileot.ttf` / `sileotsr.ttf` | Biblical Hebrew & Aramaic with niqqud & cantillation (`BHS5`, `AHGB*`) |
+| `nunito-v16-latin-regular.woff2` | Clean Latin UI typography |
+
+---
+
+## Developer Guide
+
+| Aspect | Implementation |
+| :--- | :--- |
+| **Translations Bundle** | `go/internal/i18n/translations_data.json` & `translations.go` (`eng`, `tc`, `sc`) |
+| **Frontend Lookup Helper** | `store.t(key)` in [appStore.ts](../../../frontend/src/stores/appStore.ts) |
+| **Fonts Directory** | `frontend/src/assets/fonts/` |
+| **Scripture Styles** | `frontend/src/assets/css/bible.css` |
+| **Book Name Matching** | `bookHaystack()` / `bookMatches()` in [bibleOptions.ts](../../../frontend/src/utils/bibleOptions.ts) indexes abbreviations & full names across all 3 languages. |

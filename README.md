@@ -56,9 +56,9 @@ Read the structured documentation in **English**, **繁體中文 (Traditional Ch
 
 | Section | English | 繁體中文 | 简体中文 |
 |---|---|---|---|
-| **Documentation Home** | [English](docs/english/README.md) | [繁體中文](docs/traditional_chinese/README.md) | [简体中文](docs/simplified_chinese/README.md) |
+| **Documentation Home** | [English](docs/english/README.md) | [繁體中文 (directory)](docs/traditional_chinese/) | [简体中文 (directory)](docs/simplified_chinese/) |
 | **Getting Started** | [Getting Started](docs/english/basics/getting_started.md) | [快速入門](docs/traditional_chinese/basics/getting_started.md) | [快速入门](docs/simplified_chinese/basics/getting_started.md) |
-| **AccordBible Agents** | [AccordBible Agents](docs/english/agents/README.md) | [AccordBible 代理](docs/traditional_chinese/agents/README.md) | [AccordBible 代理](docs/simplified_chinese/agents/README.md) |
+| **AccordBible Agents** | [AccordBible Agents](docs/english/agents/README.md) | — | — |
 | **Remote Agent Server Setup** | [Remote Agent Server](docs/english/agents/remote_agent_server.md) | [遠端代理伺服器設定指南](docs/traditional_chinese/agents/remote_agent_server.md) | [远程代理服务器设置指南](docs/simplified_chinese/agents/remote_agent_server.md) |
 | **Building & Dependencies** | [Building & Dependencies](docs/english/development/building_and_testing.md) | [編譯、依賴環境與測試](docs/traditional_chinese/development/building_and_testing.md) | [编译、依赖环境与测试](docs/simplified_chinese/development/building_and_testing.md) |
 
@@ -69,9 +69,10 @@ Read the structured documentation in **English**, **繁體中文 (Traditional Ch
 - **`go/`**: Embedded pure-Go AccordBible engine (`modernc.org/sqlite`, `excelize/v2`, `go-qrcode`, parsers, search, notes + Google Drive sync, AI client, pure-Go `.txt`/`.docx`/`.xlsx`/`.png` exports) exposed via:
   - `go/server.go`: Local HTTP + WebSocket RPC (`/rpc/<Method>`, `/events`, `/exports/`, `/bhs5_audio/`, `/ognt_audio/`, `/audio/`, `/podcast/`, `/timelines/`, `/bookmedia/`, `/dbimage/`, `/api/data`).
   - `go/mobilecore/`: `gomobile`-compatible entrypoint (`StartServer(baseDir)`, `StopServer()`, `AcceptDeepLink(url)`).
-  - `go/cmd/server/`: Standalone Go server for instant desktop browser / DevTools mobile preview.
+  - `go/cmd/devpreview/`: Loopback-only (`127.0.0.1`) bridge for desktop browser / DevTools mobile UI preview.
+  - **Remote AI Agents:** Hosted separately by [AccordBible Agents](https://github.com/accordbible/agents) (default port `33378`) or [Remote Agent Server & Client App](https://github.com/eliranwong/remote-agent-server-client-app) (default port `9420`). AccordBible Mobile connects as a unified REST + WebSocket client.
 - **`frontend/`**: Shared Vue 3 + Quasar + Pinia UI + Capacitor 7 (`@capacitor/app`, `@capacitor/browser`, `@capacitor/filesystem`, `@capacitor/share`, `@capacitor/status-bar`).
-  - **`frontend/android/`**: Capacitor Android project wired with `AccordBibleCorePlugin.java` (reads `/storage/emulated/0/Documents/biblemate` when present, or app-private `files/biblemate`), `MANAGE_EXTERNAL_STORAGE` / storage permissions, `accordbible://` deep links, and cleartext `127.0.0.1` localhost networking.
+  - **`frontend/android/`**: Capacitor Android project wired with `AccordBibleCorePlugin.java` (uses app-private `files/accordbible` in release builds; in debug builds reads `/storage/emulated/0/Documents/accordbible` when present and permitted), storage permissions, `accordbible://` deep links, and cleartext `127.0.0.1` localhost networking.
 - **`ios_template/`**: Ready-to-drop-in Swift `AccordBibleCorePlugin.swift` and `Info.plist.additions.xml` (Files app sharing, `accordbible://` URL scheme, local networking, background audio) for `npx cap add ios`.
 
 ---

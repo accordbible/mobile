@@ -1,51 +1,40 @@
 # Notes, Notepad & Google Drive Sync
 
-**AccordBible** takes a **local-first** approach to your personal study notes: every note is stored as a standard **Markdown (`.md`)** file on your device (`Documents/biblemate/notes/` on Android, or **On My iPhone / iPad → AccordBible → notes/** in the Apple **Files** app on iOS), with optional two-way Google Drive sync and `.zip` backup archives.
+Write **local-first Markdown (`.md`) notes** for any **Book**, **Chapter**, **Verse**, **Topic**, or global **Notepad** (`NotesTool.vue`)—with auto-linked Scripture references, full-text search, `.zip`/`.md`/`.docx` export & import, and optional **Google Drive (`drive.appdata`)** sync.
 
 ---
 
-## Notes (`Notes`) & Topic Notes (`Notepad`)
+## Step-by-Step User Guide
 
-### Verse, Chapter & Book Notes (`Notes`)
-- **Three Scopes**: Switch seamlessly between **Verse** (`<b>_<c>_<v>.md`), **Chapter** (`<b>_<c>_0.md`), and **Book** (`<b>_0_0.md`) notes for your current passage.
-- **Note Markers**: Verses and books with saved notes display a marker icon in the Bible reader.
-- **Search All Notes**: Search across every verse, chapter, book, notepad, and topic note file and jump straight to matching passages.
-- **Live Reference Linking**: Clickable Bible links in preview mode open passages in the Bible pane.
+### 1. Choose the Right Note Scope
+- **Book Note**: Left Drawer → **Book Note** (or **Bible Reader → Book Tools → Book Note**). Saved as `c=0, v=0`.
+- **Chapter Note**: Left Drawer → **Chapter Note** (or **Chapter Tools → Chapter Note**). Saved as `v=0`.
+- **Verse Note**: Left Drawer → **Verse Note** (or **Verse Context Menu → Verse Note**).
+- **Notepad & Topic Notes**: Left Drawer → **Notepad**. Tap **List (`list`)** to switch between your main Notepad and free-form Topic Notes, or tap **Add Note (`note_add`)** to create a new topic note.
 
-### Global Notepad & Multiple Topic Notes (`Notepad`)
-- **Default Notepad (`notepad.md`)**: A persistent, general-purpose Markdown scratchpad (`notes/notepad.md`) for quick study notes or pasting quotes from AccordBible Agents and the Bible reader.
-- **Multiple Topic Notes (`notes/topics/*.md`)**: Tap **Add Note** (`note_add`) in the Notepad toolbar to create separate topical Markdown files (for example `faith.md` or `prayer.md`) inside `notes/topics/`.
-- **Topics Drawer**: Tap **Topics** to browse, filter, and switch between `Notepad` and all saved topic notes.
+### 2. Edit, Preview & Save
+- Toggle between **Edit (`edit`)** and **Read / Preview (`visibility`)** mode anytime. In Read mode, Bible references like `John 3:16` automatically become clickable links (`LinkNoteHTML`).
+- Tap **Save (`save`)** or press **`Cmd/Ctrl + S`** on a keyboard.
+- Use `#tags` inside notes so they appear neatly organized inside [Study Hub](tool_study_hub.md).
 
----
+### 3. Sync with Google Drive (Optional)
+- Tap the **Cloud (`cloud`)** icon to check sync status, connect Google Drive, or trigger an immediate two-way sync.
+- See [Google Drive Notes Sync Setup & Troubleshooting](../integrations/google_drive_sync.md) for OAuth 2.0 client ID/secret setup.
 
-## Google Drive Two-Way Sync
-
-Optionally synchronize your notes across mobile and desktop devices using your own Google Drive OAuth credentials. Google requires an OAuth 2.0 **Client ID** and **Client Secret** so AccordBible can sign in to your Google account and store notes privately in your Google Drive app folder (`drive.appdata`).
-
-### How to Create a Google Client ID & Client Secret
-
-1. **Create a Google Cloud Project**
-   - Open [Google Cloud Console](https://console.cloud.google.com/) and sign in with your Google account.
-   - Click the project selector at the top of the page and choose **New Project** (for example, `AccordBible Notes`).
-2. **Enable the Google Drive API**
-   - Open **APIs & Services → Library**, search for **Google Drive API**, select it, and click **Enable**.
-3. **Set Up the OAuth Consent Screen**
-   - Open **APIs & Services → OAuth consent screen** (or **Google Auth Platform**), choose **External**, enter an **App name** (e.g., `AccordBible Notes`), and add your Google email under **Test users**.
-4. **Create & Copy the Client ID and Client Secret**
-   - Open **APIs & Services → Credentials** (or **Google Auth Platform → Clients**).
-   - Click **+ Create Credentials → OAuth client ID**, set **Application type** to **Desktop app** (or **Web application** with redirect URI `http://127.0.0.1:33355/auth`), and click **Create**.
-   - Copy the **Client ID** and **Client secret**.
-
-### Connect & Sync in AccordBible
-
-1. Open **Settings** in AccordBible, paste the values into **Google client ID** and **Google client secret**, and save.
-2. In **Notes** or **Notepad**, tap the **Google Drive** cloud button to sign in with Google and grant access.
-3. Tap the **Google Drive** cloud button anytime to sync immediately, or let auto-sync run after saving, on startup, and in the background.
+### 4. Export, Backup & Import
+Tap **Download (`download`)** in the Notes toolbar to:
+- Save the current note as **Markdown (`.md`)** or **Word (`.docx`)**.
+- **Import** a `.md`, `.json`, or `.zip` notes archive (`ImportNotesArchiveBytes` on mobile).
+- Create a full **Notes ZIP backup** (`ExportNotesZip`).
 
 ---
 
-## `.zip` Backup & Import
+## Developer Guide
 
-- **Export Notes Zip**: Package your entire `notes/` folder into a `.zip` archive to share or back up.
-- **Import Notes Archive**: Restore or merge notes from a `.zip` backup archive.
+| Aspect | Implementation |
+| :--- | :--- |
+| **Component** | [NotesTool.vue](../../../frontend/src/components/tools/NotesTool.vue) (628 lines) |
+| **Backend Package** | `go/internal/notes/` (`notes.go`, `drive.go`, `drive_google.go`, tests: `backup_test.go`, `drive_test.go`) |
+| **RPC Methods** | `GetNote`, `SaveNote`, `GetChapterNotesVerses`, `HasBookNote`, `GetNotepad`, `SaveNotepad`, `ListTopicNotes`, `GetTopicNote`, `SaveTopicNote`, `DeleteTopicNote`, `LinkNoteHTML`, `SearchNotes`, `ListAllNotes`, `NotesSyncStatus`, `ConnectGoogleDrive`, `SyncNotesNow`, `ExportNotesZip`, `ImportNotesArchiveBytes` |
+| **Disk Location** | Plain `.md` files stored inside `<baseDir>/notes/`. |
+| **Reactivity** | Mutations increment `store.noteRevision` so Bible reader note markers and Study Hub refresh immediately. |

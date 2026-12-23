@@ -1,34 +1,33 @@
 # Chapter & Verse Comparison
 
-Comparing multiple translations side by side—with automatic word-level diff highlighting—helps you see where translators agree and where wording diverges.
+Compare multiple Bible translations (including original-language editions and Septuagint alignments) side by side with **Chapter Comparison** (`CompareChapterTool.vue`) and **Verse Comparison**. Toggle between **parallel columns** and **verse-by-verse** reading with **color-coded word diffs**.
 
 ---
 
-## How It Impacts Bible Study
+## Step-by-Step User Guide
 
-Every translation involves interpretive choices. Comparing versions:
-- **Exposes Ambiguities**: Where two translations differ sharply, you immediately know there is an underlying Hebrew/Greek nuance worth checking in **Morphology** or **Lexicons**.
-- **Saves Time**: **Word-Diff Highlighting** (supporting both **English** and **Chinese** text) visually marks added, removed, or rephrased words so differences jump off the screen.
+### Chapter Comparison
+1. **Open Chapter Comparison**:
+   - **Left Drawer → Study Tools → Chapter Comparison**, or
+   - **Bible Reader → Chapter Tools (`list_alt`) → Chapter Comparison**.
+2. **Choose Translations**: Use the multi-select **Version Picker** chip bar to add or remove translations (configure defaults in **Settings → Bible & Study Resources → Comparison Versions**).
+3. **Navigate Chapters**: Use **Prev (`chevron_left`)** / **Next (`chevron_right`)**, or pick any book/chapter (typing supports English, Traditional Chinese, and Simplified Chinese).
+4. **Switch Reading Mode**:
+   - **Parallel Mode** (default): Full chapters displayed side by side.
+   - **Verse-by-Verse Toggle**: Stacks translations for each verse together so wording differences stand out effortlessly on phones.
+   - **Diff Toggle** (available in Verse-by-Verse mode): Highlights added, removed, and changed words between translations.
 
----
-
-## Chapter Comparison (`CompareChapter`)
-
-Compare an entire chapter across multiple Bible translations simultaneously:
-- **Two Display Modes**:
-  - **Verse-by-Verse**: Groups all selected translations under each verse number with optional **Word-Diff Highlighting** against the primary translation.
-  - **Side-by-Side**: Displays translations in parallel columns with **sticky headers** so column names stay visible as you scroll.
-- **Custom Translation Set**: Choose which translations to include (saved in `chapter_comparison_bibles` in Settings).
-- **Area Placement**: Opens in the **Tool Area** by default, or in the **Bible Area** when **Bible Compare** (`compare_chapter_in_bible_area`) is enabled in Settings.
-- **Exports**: Export the comparison table as **`.txt`**, **`.docx`**, or **`.xlsx`**.
-- With **Mapped words** on, side-by-side chapter comparison writes the mapped Hebrew or Septuagint word beside each word, and marks a word that has no partner with a dotted underline.
+### Verse Comparison
+1. Open **Left Drawer → Study Tools → Verse Comparison** (or **Verse Context Menu → Verse Comparison**).
+2. Opens the active verse across your configured comparison versions inside the `Verses` view—automatically aligning Septuagint numbering (e.g., Psalm 10:1 ↔ LXX Psalm 9:22, Jeremiah 9:1 ↔ LXX Jeremiah 8:23) when comparing Hebrew and LXX editions!
 
 ---
 
-## Verse Comparison (`VerseComparison`)
+## Developer Guide
 
-Compare a single verse across **up to 6 translations** at once:
-- Open from the Left Drawer, Tool Tab `+`, or any verse's **Context Menu**.
-- Configure your default comparison translations (`verse_comparison_bibles`) in Settings, or toggle translations on the fly.
-- Includes word-diff highlighting and one-click copy/export.
-- When one Bible is a Hebrew text or a Hebrew-based Old Testament and another is the Septuagint (`LXX` or `ABT-LXX`), the comparison also draws each Hebrew word beside the Greek word it translates, in order. One Hebrew word may stand beside more than one Greek word. A word with no partner is shown as a gap. The verse follows Septuagint numbering when the two differ, such as Psalm 10:1 beside Septuagint Psalm 9:22, and Jeremiah 9:1 beside Septuagint Jeremiah 8:23. How close a pair must be is **Septuagint pairing** in Settings (default 50). An edition whose name ends in `-a` uses the alternate Septuagint map.
+| Aspect | Implementation |
+| :--- | :--- |
+| **Component** | [CompareChapterTool.vue](../../../frontend/src/components/tools/CompareChapterTool.vue) (591 lines) |
+| **Verse Comparison Helper** | `verseComparisonBibles()` & `chapterComparisonBibles()` in [bibleOptions.ts](../../../frontend/src/utils/bibleOptions.ts) |
+| **Word Diff Engine** | [wordDiff.ts](../../../frontend/src/utils/wordDiff.ts) (powered by `diff`) & `go/internal/parser/word_diff.go` |
+| **Backend RPCs** | `GetBibleChapterVerses(bible, b, c)`, `CompareVerse(bibles, b, c, v)`, `GetLXXMappedVerse(...)`, `GetLXXVerseAlign(...)` |

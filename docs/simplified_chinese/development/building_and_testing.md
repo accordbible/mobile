@@ -67,4 +67,4 @@ cd frontend && npx cap open ios
 - **支持的系统版本：** `minSdkVersion = 26`（Android 8.0）至 `targetSdkVersion = 36`（Android 16），内置全部四种架构（`arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64`）。
 - **16 KB 页大小支持：** `libgojni.so` 已使用 `-Wl,-z,max-page-size=16384` 编译，同一份 APK 可同时兼容旧款 4 KB 页大小设备以及 Android 15/16 的 16 KB 页大小设备。
 - **首次启动下载：** 首次启动时（默认开启 `check_library_on_launch`），应用会调用 `PrepareLibrary()` 从 GitHub 自动下载缺失的数据库（需要联网）。
-- **默认存储路径：** 在没有 `Documents/biblemate` 的新设备上，数据会下载至应用私有目录（`/data/user/0/org.accordbible.mobile/files/biblemate`，即 `getContext().getFilesDir()/biblemate`）；若 `/storage/emulated/0/Documents/biblemate` 已存在且可读，则会优先使用该目录。
+- **默认存储路径：** 在没有 `Documents/accordbible` 的新设备上，数据会下载至应用私有目录（`/data/user/0/org.accordbible.mobile/files/accordbible`，即 `getContext().getFilesDir()/accordbible`）；若 `/storage/emulated/0/Documents/accordbible` 已存在且可读，则会优先使用该目录。

@@ -23,7 +23,7 @@ type retrieverSpec struct {
 	script  string
 }
 
-// localRetrievers are the workspace skills that read ~/biblemate databases
+// localRetrievers are the workspace skills that read ~/accordbible databases
 // without calling a model. The command is what the user types after the slash.
 // The script path is relative to .agents/skills.
 var localRetrievers = []retrieverSpec{

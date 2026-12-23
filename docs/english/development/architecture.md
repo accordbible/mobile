@@ -1,43 +1,103 @@
-# Architecture
+# Mobile Architecture (`gomobile` + Capacitor 7 + Loopback RPC)
 
-**AccordBible** combines a pure-Go native backend with a Vue 3 + Quasar single-page frontend hosted inside a Wails v2 native WebView.
+**AccordBible Mobile** brings the complete **AccordBible Desktop** pure-Go SQLite study engine and **Vue 3 + Quasar + Pinia** interface to **Android** and **iOS / iPadOS** inside a **Capacitor 7** native shell—with zero feature downgrades and 100% offline-first operation.
+
+---
+
+## System Architecture
 
 ```mermaid
 flowchart LR
-    UI["Vue 3 + Quasar + Pinia (frontend/src)"] <-->|"Wails v2 Bindings"| App["App (app.go)"]
-    App --> Config["internal/config (Settings & Resources)"]
-    App --> DB["internal/db (SQLite Pool & Tooltips)"]
-    App --> Parser["internal/parser (Ref, HTML, Diff)"]
-    App --> Export["internal/export (.txt, .docx, .xlsx)"]
-    App --> Notes["internal/notes (Markdown & GDrive)"]
-    App --> AI["internal/ai (CLI Runners & Lookups)"]
-    App --> Update["internal/update (Self-Updater)"]
-    Main["main.go"] --> Media["Media Server & Asset Middleware"]
-    Main --> HTTP["Optional Local HTTP API (127.0.0.1:33355)"]
-    HTTP --> API["internal/api (Query Engine)"]
-    DB --> SQLite[("~/accordbible/data & data_custom")]
+    UI["Vue 3 + Quasar + Pinia<br/>(Capacitor WebView)"] <-->|"HTTP POST /rpc/&lt;Method&gt;<br/>WebSocket /events<br/>HTTP Media Routes<br/>(127.0.0.1 loopback)"| Srv["Embedded Go Server<br/>(go/server.go)"]
+    Plugin["Native Bridge Plugin<br/>AccordBibleCorePlugin.java / .swift"] -->|"StartServer(baseDir)<br/>StopServer()<br/>AcceptDeepLink(url)"| Core["go/mobilecore<br/>(gomobile AAR / XCFramework)"]
+    Core --> Srv
+    Srv --> App["App Engine<br/>(go/app.go + mobile_runtime.go)"]
+    App --> Internal["go/internal/*<br/>(db, parser, notes, export,<br/>ai, api, config, install, tts)"]
+    Internal --> Storage["Platform Data Root<br/>(Android files/accordbible or debug Documents/accordbible;<br/>iOS Documents/accordbible)"]
 ```
 
 ---
 
 ## Core Architectural Pillars
 
-### 1. Pure-Go Backend (No CGO Required)
-- **SQLite**: Uses `modernc.org/sqlite` so cross-compilation to Windows, macOS (`darwin/universal`), and Linux (`amd64` / `arm64`) works without CGO.
-- **Native Exporters (`internal/export/`)**: Generates `.txt`, `.docx`, and `.xlsx` (`xuri/excelize/v2`) directly in Go—no `pandoc` or external binaries required.
-- **QR & Map Rendering**: Uses `skip2/go-qrcode` for QR generation and `journey_map.go` + `internal/mapimg/` for server-side OSM tile stitching and `.png` export.
+### 1. Embedded Go Core (`go/mobilecore/mobilecore.go`)
+`go/mobilecore` wraps `mobileapp.Server` with a `gomobile`-compatible API surface:
 
-### 2. Local Media Server & Wails Asset Middleware
-`main.go` runs both an asset-server middleware and a local loopback media server (`127.0.0.1:<ephemeral>`), serving:
-- `/bhs5_audio/`, `/ognt_audio/`, `/lxx_audio/`, and `/lxx_a_audio/` — Hebrew, Greek NT, and Septuagint (LXX / LXX-a) word/lexeme audio
-- `/audio/` — Chapter audio from `data/audio` and `data_custom/audio`
-- `/podcast/` — Podcast `.mp3` files referenced by `.m3u` playlists
-- `/timelines/` — Interactive timeline SVG assets
-- `/bookmedia/` — Reference book media assets (with path-traversal guards)
-- `/dbimage/` — Image blobs extracted on demand from `images.sqlite`
+| Function | Purpose |
+| :--- | :--- |
+| `StartServer(baseDir string) (string, error)` | Idempotently starts the loopback HTTP + WebSocket server bound to `127.0.0.1:0` and returns the ephemeral URL (e.g., `http://127.0.0.1:54321`). Also creates `<baseDir>/.tmp` and sets `TMPDIR` so Go's `os.TempDir()` works inside Play Store / iOS sandboxes where `/tmp` and `/data/local/tmp` are non-writable. |
+| `StopServer()` | Gracefully closes the HTTP server and runs `App.Shutdown(...)` to release SQLite pools. |
+| `AcceptDeepLink(rawURL string)` | Forwards incoming `accordbible://` (or legacy `biblemate://`) URLs from Android/iOS into the running engine's deep-link queue. |
 
-### 3. Single-Instance Lock & Deep Links
-`main.go` configures `SingleInstanceLock` (`com.eliranwong.biblematedesktop`) and macOS `OnUrlOpen`. Launching a second instance or clicking a `accordbible://` link forwards the URL to the active window via `AcceptDeepLink` / `AcceptDeepLinkArgs`.
+**Android 16 KB Page-Size Alignment**: On Android 15+ devices (such as Pixel 10 Pro), native `.so` libraries must be aligned to 16 KB pages. When compiling `frontend/android/app/libs/accordbible.aar` with `gomobile bind`, pass:
 
-### 4. In-App Auto-Updater (`app_update.go`, `internal/update/`)
-Checks the published GitHub release zip for the current OS/architecture, downloads it, and swaps the binary safely (`swap_unix.go` / `swap_windows.go`) before restarting.
+```bash
+CGO_LDFLAGS="-Wl,-z,max-page-size=16384" gomobile bind -target=android -androidapi 26 ...
+```
+
+**iOS XCFramework**: Compiled to `ios_template/Mobilecore.xcframework` (containing `ios-arm64` and `ios-arm64_x86_64-simulator` slices) and linked into the Capacitor Xcode project.
+
+---
+
+### 2. Loopback HTTP + WebSocket RPC Server (`go/server.go`)
+`mobileapp.StartServer(baseDir, addr)` initializes `App`, wires `SetMediaBaseURL(baseURL)`, and exposes a unified `net/http` handler with CORS enabled:
+
+- **`GET /health`**: Returns `{ ok, userDir, dataDir, mediaBaseURL }`. Unauthenticated for liveness probes.
+- **`POST /rpc/<Method>`**: Dispatches reflectively to any exported method on `*App` (except `StartupWithBaseDir`, `Shutdown`, `SubscribeEvents`, and `SetMediaBaseURL`, which are explicitly blocked). Accepts either `{ "args": [...] }` or a raw JSON array `[...]`, and responds with `{ "result": ... }` or `{ "error": "..." }`.
+- **`GET /events`** (WebSocket): Streams backend events emitted via `a.emit(name, args...)` as JSON frames `{ "event": "...", "args": [...] }`. Used for AI token streaming (`ai:chunk`), library download progress, Google Drive sync status, deep links, fullscreen toggles (`mobile:fullscreen`), external URLs (`mobile:open-url`), and native file sharing (`mobile:export`).
+- **`GET /api/data?query=...&language=...`**: Public/local query endpoint backed by `internal/api/query_engine.go`.
+- **`GET /exports/<filename>`**: Serves exported files from `<UserDir>/exports/` with `Content-Disposition: attachment`.
+- **`GET /print/<token>`**: Serves transient print HTML generated by `PrintHTML`.
+- **Media Streaming Routes**: `/ahb_audio/`, `/agnt_audio/`, `/bhs5_audio/`, `/ognt_audio/`, `/arlxx_audio/`, `/arlxx_a_audio/`, `/lxx_audio/`, `/lxx_a_audio/`, `/audio/`, `/podcast/`, `/timelines/`, `/bookmedia/`, `/maptile/`, and `/dbimage/`.
+- **Optional Auth Token**: If `ACCORDBIBLE_SERVER_TOKEN` (or legacy `BIBLEMATE_SERVER_TOKEN`) is set in the environment, all routes except `/health` require `Authorization: Bearer <token>` or `?token=<token>`. This enables headless/remote server deployments.
+- **Static UI Fallback**: When running standalone via `go/cmd/server`, serves `frontend/dist` for instant browser testing.
+
+---
+
+### 3. Universal Frontend Bridge (`frontend/src/bridge/wails.ts`)
+The frontend shares a single codebase across mobile and desktop:
+
+- `callGo(method, ...args)` detects Wails (`window.go?.main?.App`) first; on mobile/browser, it awaits `initMobileBridge()` and sends `POST <baseURL>/rpc/<method>`.
+- `initMobileBridge()` calls `AccordBibleCore.startServer()` on native Capacitor platforms (`Capacitor.isNativePlatform()`), falls back to `VITE_API_URL` / `window.__ACCORDBIBLE_API_URL__` / `localStorage['bm_api_url']` / `http://127.0.0.1:33356` in browser dev mode, registers built-in mobile event handlers, and opens the reconnecting WebSocket on `/events`.
+- **Built-in mobile event handlers**:
+  - `mobile:open-url` → `@capacitor/browser` (`Browser.open`) or `window.open`
+  - `mobile:fullscreen` → `@capacitor/status-bar` (`StatusBar.hide/show`) or DOM Fullscreen API
+  - `mobile:export` → `@capacitor/share` (`Share.share` with local `file://` path) or anchor download fallback
+
+---
+
+### 4. Capacitor 7 Native Shell
+- **Configuration**: [frontend/capacitor.config.ts](../../../frontend/capacitor.config.ts) sets `appId: 'org.accordbible.mobile'`, `appName: 'AccordBible'`, `webDir: 'dist'`, `server.androidScheme: 'http'`, `server.cleartext: true`, and `plugins.StatusBar.overlaysWebView: false`.
+- **Official & Community Plugins**:
+  - `@capacitor/app` (hardware back button, app lifecycle, deep links)
+  - `@capacitor/browser` (OAuth flows & external links)
+  - `@capacitor/filesystem` (local file operations)
+  - `@capacitor/share` (native share sheet for exports)
+  - `@capacitor/status-bar` (Focus / fullscreen mode status bar toggle)
+  - `@capacitor-community/text-to-speech` (offline OS TTS fallback)
+- **Custom Native Bridge Plugins**:
+  - Android: `AccordBibleCorePlugin.java` (registered in `MainActivity.java`)
+  - iOS: `AccordBibleCorePlugin.swift` + `AccordBibleViewController.swift` (template in `ios_template/`)
+  See [Native Android & iOS Plugins](native_plugins.md) for full details.
+
+---
+
+### 5. Local-First Storage & Data Layout
+All data stays on-device inside `<baseDir>`:
+- **Android (Release / Play Store)**: App-private `getContext().getFilesDir()/accordbible` (typically `/data/user/0/org.accordbible.mobile/files/accordbible`).
+- **Android (Debug builds only)**: If `/storage/emulated/0/Documents/accordbible` already exists and is readable/writable (with `MANAGE_EXTERNAL_STORAGE` granted on Android 11+), debug builds use it directly; otherwise they fall back to app-private `files/accordbible`.
+- **iOS / iPadOS**: App `Documents/accordbible`, exposed in the Apple **Files** app via `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace`.
+- **Desktop Browser Preview**: Passed explicitly to `./scripts/dev_desktop_preview.sh ~/accordbible` (script default is `$HOME/accordbible`).
+
+Inside `<baseDir>`:
+- `data/` — Downloaded public SQLite Bible, commentary, lexicon, book, morphology, image, and audio modules.
+- `data_custom/` — Optional private/custom resources (authorized via `developer_data_token`).
+- `notes/` — Plain Markdown (`.md`) book, chapter, verse, topic notes, and notepad (optionally synced with Google Drive `drive.appdata`).
+- `exports/` — Generated `.txt`, `.md`, `.docx`, `.xlsx`, `.png`, and `.zip` exports.
+- `.tmp/` — Sandbox-safe `TMPDIR` for SQLite temp files and archive extraction.
+
+---
+
+### 6. Event-Driven Media URL Rewriting (`go/mobile_runtime.go`)
+Because the Go server binds to a dynamic port (`127.0.0.1:0`), HTML returned by Go uses relative paths like `/dbimage/...`, `/bookmedia/...`, `/audio/...`. Before sending HTML to the frontend, `a.rewriteMediaURLs(html)` rewrites `src="/<prefix>` and `src='/<prefix>` attributes to absolute `http://127.0.0.1:<port>/<prefix>` URLs covering:
+`/dbimage/`, `/bookmedia/`, `/ahb_audio/`, `/agnt_audio/`, `/bhs5_audio/`, `/ognt_audio/`, `/arlxx_audio/`, `/arlxx_a_audio/`, `/lxx_audio/`, `/lxx_a_audio/`, `/timelines/`, `/audio/`, and `/podcast/`.

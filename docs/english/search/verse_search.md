@@ -1,35 +1,33 @@
 # Bible Verse Search
 
-Search across any Bible translation—or multiple translations simultaneously—using **Literal**, **Regular Expression**, or **Semantic** search modes.
-
-> [!TIP]
-> **Search with Selected Text**: Select any word or phrase in the Bible Area or Tool Area, then open **Verses** from the **Left Drawer** or the **`+` Add Tool Tab** menu—the search runs automatically with your selected text (Bible Area selection takes priority if both panes have a selection).
+Search across **one or multiple Bible translations** simultaneously with **Verse Search** (`VerseSearchView.vue`)—supporting **Literal**, **Regex**, and **Smart** search modes, book filters, search history, in-memory RAM caching, and **TXT / DOCX / XLSX** export.
 
 ---
 
-## How It Impacts Bible Study
+## Step-by-Step User Guide
 
-- **Literal Search**: Verify exact wording, repeated phrases, or how a single word is translated across a book or testament.
-- **Regular Expression (Regex) Search**: Find grammatical patterns, word-stem variations (e.g. `forgiv(e|es|en|ing)`), or co-occurring words in a single verse.
-- **Semantic Search**: Discover verses that express a *concept* (e.g., *"caring for the poor"* or *"peace in anxiety"*) even when those exact words do not appear in the translation.
+1. **Open Verse Search**:
+   - **Left Drawer → Search Tools → Verses**,
+   - **Selection Action Bar → Search Bible**, or
+   - Enter keywords in **Quick Search (`Cmd/Ctrl + F`)**.
+2. **Choose a Search Mode**:
+   - **Literal (`1`)**: Exact phrase or word matching.
+   - **Regex (`2`)**: Full regular expression pattern matching for advanced scholars.
+   - **Smart (`3`)**: Flexible / fuzzy matching that handles spelling variations and multi-word concepts.
+3. **Enter Your Query**:
+   - Type words, phrases, or verse references (autocomplete suggests book names across languages).
+   - Tap **History (`history`)** to recall or clear recent searches, or press **Arrow Up** to restore your last query.
+4. **Speed Up Repeated Searches**: Toggle **Settings → Toggle Features → In-Memory Search** to cache Bible search indexes in RAM.
+5. **Export Results**: Tap **Download (`download`)** to export displayed (or full) results as **`.txt`**, **`.docx`**, or **`.xlsx`**.
 
 ---
 
-## Three Search Modes
+## Developer Guide
 
-| Mode | Description | Requirements |
-|---|---|---|
-| **Literal** (`1`) | Fast substring/keyword matching (with optional **Case Sensitivity**) | Works offline out of the box |
-| **Regex** (`2`) | Full regular-expression pattern matching | Works offline out of the box |
-| **Semantic** (`3`) | Ranks verses by vector similarity using `~/accordbible/data/vectors/*.db` | Local [Ollama](https://ollama.com/download) with `ollama pull paraphrase-multilingual` |
-
----
-
-## Search Scope, Study IDs & Multi-Translation Comparison
-
-- **Book & Testament Filtering**: Restrict searches to Old Testament, New Testament, Gospels, Pauline Epistles, or any custom selection of books.
-- **Scope Prefixes & Study IDs**: Filter by Strong's numbers, morphological tags, or study prefixes.
-- **Distribution Bar Chart**: Visualize how many hits occur in each book of the Bible and export the chart as a **`.png`** image.
-- **Word-Diff Comparison**: Search across multiple translations at once and highlight wording differences.
-- **Send to Agents**: Click **Quote in Agents** on any search hit to ask **AccordBible Agents** to analyze it.
-- **Exports**: Export search results cleanly as **`.txt`**, **`.docx`**, or **`.xlsx`**.
+| Aspect | Implementation |
+| :--- | :--- |
+| **Component** | [VerseSearchView.vue](../../../frontend/src/components/search/VerseSearchView.vue) (1,349 lines) |
+| **Backend RPCs** | `SearchBible(query, bibles, bookFilter, mode, caseSensitive)`, `SearchBibleAll(...)` |
+| **Backend Packages** | `go/internal/db/bible_search_cache.go`, `go/internal/db/smart_search.go`, `go/internal/db/fuzzy.go`, `go/internal/db/bibles.go` |
+| **Search Helper** | `searchableBible()` in [bibleOptions.ts](../../../frontend/src/utils/bibleOptions.ts) maps audio-only codes (`BHS5`, `OGNT`, `AHB`, `AGNT`) onto `AHGB` for text search. |
+| **Exports** | `ExportTXT`, `ExportDOCX`, `ExportXLSX` in `go/internal/export/export.go`. |
