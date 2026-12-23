@@ -39,5 +39,5 @@ Type `/` in the prompt box to open the autocomplete suggestion menu for fast off
 | **Backend AI Package** | `go/internal/ai/` (`agents.go`, `client.go`, `retriever.go`, `agy_live.go`) |
 | **Remote Agent Client** | [go/remote_agent.go](../../../go/remote_agent.go) |
 | **Workspace Files** | [go/workspace_files.go](../../../go/workspace_files.go) — `ListWorkspaceFiles`, `ReadWorkspaceFile`, `SaveWorkspaceFile`, `DeleteWorkspaceFile`, `RenameWorkspaceFile`, `RevealWorkspaceFile`, `ExportWorkspaceFile`, `ReadAgentFileLink`, `ResolveAgentLink` |
-| **RPC Methods** | `GetMCPTools()`, `StreamAIChat(streamID, messages)`, `CancelAIChat()`, `GetWorkspaceBackends()`, `GetAgentBackends()`, `GetAgentCatalog(backend)`, `ClearAgentSession(backend)`, `RunAgentLookup(query)`, `StreamWorkspacePrompt(streamID, backend, prompt, persona, skill)` |
-| **Streaming Transport** | Token chunks stream over WebSocket `/events` (`ai:chunk`). |
+| **RPC Methods** | `GetMCPTools()`, `CancelAIChat()`, `GetWorkspaceBackends()`, `GetAgentBackends()`, `GetAgentCatalog(backend)`, `ClearAgentSession(backend)`, `RunAgentLookup(query)`, `StreamWorkspacePrompt(streamID, backend, prompt, persona, skill)`, `GetRemoteServerInfo(url, token)`, `GetWorkspaceFileSource()`, `SetWorkspaceFileSource(mode)` |
+| **Streaming Transport** | Local events stream over WebSocket `/events` (`workspace:event`); remote agents connect via the unified `accordbible/agents` / `remote-agent-server-client-app` REST + WebSocket protocol (`/api/workspaces/:ws/chat/stream` + `/events`). |

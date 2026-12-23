@@ -53,10 +53,10 @@ mobile/
     ├── journey_map.go              # Journey/route map image rendering & SavePNG RPCs
     ├── map_tiles.go                # Offline/cached map tile HTTP handler (/maptile/)
     ├── playlist.go                 # Podcast .m3u playlist parsing
-    ├── remote_agent.go             # Optional Remote Agent Server HTTP/streaming client
-    ├── workspace_files.go          # Workspace file tree listing, read, save, rename, delete, export
+    ├── remote_agent.go             # Unified remote agent REST/WS client (accordbible/agents & remote-agent-server-client-app)
+    ├── workspace_files.go          # Workspace file tree listing, read, save, rename, delete, export (remote + local fallback)
     ├── mobilecore/mobilecore.go    # gomobile entrypoint (StartServer, StopServer, AcceptDeepLink)
-    ├── cmd/server/main.go          # Standalone CLI HTTP server for dev preview & self-hosting
+    ├── cmd/devpreview/main.go      # Loopback-only (127.0.0.1) HTTP bridge for browser dev preview
     └── internal/
         ├── ai/                     # AI client, agents, personas/skills, RAG retriever, live AGY backend
         ├── api/                    # Triple-colon query engine (query_engine.go)
