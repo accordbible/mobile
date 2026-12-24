@@ -9,41 +9,70 @@
 ## 移动版连接代理的两种方式
 
 ### 方式一：向开发者／服务器管理员索取配对链接（Pairing URI）*（最简单）*
-若开发者、教会同工或您自己在另一台电脑上已架设好 AccordBible 代理服务器：
-
-1. 向对方获取 **`Pairing URI`**（`agentapp://connect?url=...&token=...`）——或获取 **Server URL** 与 **Token**。
-2. 打开 **同心圣经移动版 → 设置（齿轮图标）→ 同心圣经代理（AccordBible Agents）**。
-3. 将配对链接粘贴至 **Paste Pairing URI** 并点击 **Import URI**（或手动填入网址与 Token 后点击 **Test & Load**）。
-4. 点击**保存**，即可前往 **代理（Agents）** 标签页开始使用。
-
----
+1. 获取 **`Pairing URI`**（`agentapp://connect?url=...&token=...`）——或 **Server URL** 与 **Token**。
+2. 打开 **设置（齿轮图标）→ 同心圣经代理（AccordBible Agents）**。
+3. 粘贴至 **Paste Pairing URI** 并点击 **Import URI**（或手动填入网址与 Token 后点击 **Test & Load**）。
+4. 点击**保存**，前往 **Agents** 标签页开始使用。
 
 ### 方式二：自行架设远程代理服务器
-在您自己的 Mac、Linux、Windows 电脑或云端 VPS 上启动独立代理服务器：
-
-1. 请依照 **[https://github.com/accordbible/agents](https://github.com/accordbible/agents)** 的安装与启动说明架设 `accordbible-agent-server`（默认端口 `33378`，首次启动会自动配置工作区并下载圣经数据库）——或参阅 [移动版远程代理服务器配置指南](remote_agent_server.md)。
-   - *已在使用 **[Remote Agent Server & Client App](https://github.com/eliranwong/remote-agent-server-client-app)**（端口 `9420`）？* 直接将 `~/accordbible/agentic-workspace` 加入现有服务器即可，无需另架第二台服务器。
-2. 复制服务器启动时在终端打印的 **`Pairing URI:`**（`agentapp://connect?...`）。
-3. 打开 **同心圣经移动版 → 设置 → 同心圣经代理**，粘贴至 **Paste Pairing URI**，点击 **Import URI** 并点击**保存**。
+1. 依照 **[https://github.com/accordbible/agents](https://github.com/accordbible/agents)** 架设 `accordbible-agent-server`（默认端口 `33378`），或参阅 [移动版远程代理服务器配置指南](remote_agent_server.md)。若已运行 `remote-agent-server-client-app`（端口 `9420`），直接加入 `~/accordbible/agentic-workspace` 即可。
+2. 复制服务器启动时打印的 **`Pairing URI:`**，粘贴至 **设置 → 同心圣经代理 → Paste Pairing URI** 并点击 **Import URI → 保存**。
 
 ---
 
-## 使用代理与离线阅读文件
+## 完整代理界面操作指南
 
-- **打开代理**：点击底部导航栏的 **Agents** 标签页（或在经文／选中文本菜单中点选 **Quote in Agents**）。
-- **后端、角色与技能**：在左上角选择远程 AI CLI 后端，点击 **调整（`tune`）** 挑选角色（Persona）与技能（Skill）。
-- **快速查询（`⋮ 更多` 菜单与 `/` 指令）**：点击顶部工具栏最右侧的 **⋮（更多）** 按钮，或在输入框输入 `/`，即可执行快速查询（`/bible`、`/commentary`、`/xrefs`、`/lexicon`、`/morphology`、`/interlinear`、`/original`、`/search`、`/summary`、`/analysis`、`/testimony`）以及 `/update-agents` 等技能。
-- **引用与建议**：输入框上方的图标按钮可快速 **引用选中文本**（`format_quote`）、**引用本节经文**（`menu_book`）、打开 **建议提示**（`auto_awesome`）并切换 **自动滚动（Auto-scroll）**。
-- **已保存研究与离线缓存（`folder`）**：
-  - 点击 **文件夹** 按钮可浏览、筛选、新建、编辑、重命名、删除与导出工作区文件（`studies/`、`preferences/`、`images/`、`export/`、`bibles/`、`notes/`）。
-  - **自动离线缓存**：每次打开的远程研究文件或图片都会自动缓存至设备本地。
-  - **一键离线同步（`download_for_offline`）**：点击文件抽屉顶部的离线下载图标，即可将所有远程工作区文件增量同步至手机缓存（`.remote-cache/`），且不影响本地 `notes/` 与 Google Drive 同步。
-  - **无网络自动回退**：在飞行模式或无网络时，文件抽屉会自动切换为 **`Offline`** 标签，让您离线阅读所有已缓存的远程研究、图片与本地笔记。
-- **智能链接**：点击经文链接直接跳转至本地圣经窗格；点击研究报告或图片链接则直接在阅读器打开（在线或离线缓存均适用）。
+### 顶部工具栏
+
+| 按钮 | 图标 | 功能 |
+|---|---|---|
+| **后端选择器** | 下拉菜单 | 切换远程服务器的 `agy`、`claude`、`grok`、`codex`。 |
+| **角色与技能** | `tune` | 展开／收起可搜索的 **Persona** 与 **Skill** 下拉菜单。 |
+| **已保存研究** | `folder` | 打开工作区文件浏览器（含 **Remote / Offline / Local** 标签与 **Sync Offline** 按钮）。 |
+| **历史对话** | `history` | 查看、继续或删除先前对话。 |
+| **新对话** | `add_comment` | 清除当前 CLI 会话并开始新对话。 |
+| **清除** | `delete_sweep` | 清除当前画面上的对话记录。 |
+| **导出 DOCX** | `download` | 导出当前对话为 `.docx`。 |
+| **分享** | `share` | 通过 Android / iOS 原生分享菜单分享。 |
 
 ---
 
-## 相关说明
+### 输入框上方工具栏
 
-- **[移动版远程代理服务器配置指南](remote_agent_server.md)**
-- **[AccordBible Agents 服务器项目（`accordbible/agents`）](https://github.com/accordbible/agents)**
+1. **引用选中文本（Quote highlight，`format_quote`）** — 截取您在圣经窗格、研经工具或代理回复中**实际选中高亮的文字**及其所在的**精确经文出处**（而非顶部滚动节数），以可移除标签显示文字预览 + 出处，长按／悬停可看完整内容。
+2. **引用本节经文（Quote this verse，`menu_book`）** — 附上当前活动经文的完整文本（如 `NET John 3:16`）。
+3. **预设指令（Presets，`bolt`）** — 位于「引用本节经文」与「建议」之间，按以下顺序提供 10 个针对当前经文的指令：
+
+   | 菜单项 | 发送指令 | 执行方式 |
+   |---|---|---|
+   | **Bible** | `/bible <当前译本> <出处>` | 即时查询 *（自动采用当前圣经窗格译本，覆盖 `preferences/bible.md`）* |
+   | **Book Analysis** | `/analysis <书卷>` | 即时基准书卷导论查询 |
+   | **Chapter Summary** | `/summary <书卷> <章>` | 即时基准章节摘要查询 |
+   | **Commentary** | `/commentary <常用注释> <出处>` | 即时查询 |
+   | **Cross-references** | `/xrefs <当前译本> <出处>` | 即时查询 |
+   | **Morphology** | `/morphology <出处>` | 即时查询 |
+   | **Interlinear** | `/interlinear <出处>` | 即时查询 |
+   | **Hebrew/Greek** | `/original <出处>` | 即时查询 |
+   | **Testimony** | `/testimony <出处>` | **完整 AI CLI 技能**（本地数据库 + 网络查证 + 经文查询 + 保存至 `studies/`） |
+   | **Application** | `/application <出处>` | **完整 AI CLI 技能** |
+
+4. **建议（Suggestion，`auto_awesome`）** — 5 种内置提问模板（**Full Analysis**、**Structural Outline**、**Word Study**、**Cross-references**、**Practical Living**），点选后自动附上当前经文并填入输入框。
+5. **自动滚动（Auto-scroll）** — 流式回复时自动滚动至底部。
+
+---
+
+## `/` 指令、指定圣经译本与离线缓存
+
+- **在 `/bible` 指定不同译本**：将译本缩写放在 `/bible` 后面、出处前面（例如 `/bible KJV John 3:16`、`/bible KJV NET CUV John 3:16`、`/bible BSB, ESV Romans 8:1-4`）；省略时使用 `preferences/bible.md`；点击 **Presets (`bolt`) → Bible** 自动采用当前圣经窗格译本。
+- **直接查询**：`/bible`、`/commentary`、`/xrefs`、`/lexicon`、`/morphology`、`/interlinear`、`/original`、`/search`、`/summary`、`/analysis`（通过 `POST /api/workspaces/:ws/lookup`）。
+- **完整 AI CLI 技能**：`/testimony`、`/application`、`/update-agents` 与所有自由提问均交由远程 AI CLI 完整执行。
+- **离线阅读与同步**：每次打开远程研究或图片会自动缓存至 `.remote-cache/`；点击文件抽屉顶部的 **Sync Offline（`download_for_offline`）** 可增量镜像同步所有远程文件（不影响本地 `notes/` 与 Google Drive 同步）；无网络时自动切换为 **`Offline`** 标签并合并显示本地笔记。
+
+---
+
+## 开发者参考与相关说明
+
+- **组件**：`frontend/src/components/ai/AiChatView.vue`、`AgentFileTreeNode.vue`、`SettingsDialog.vue`
+- **选区追踪**：`selectionForSearchWithArea()`（`frontend/src/composables/useBibleEvents.ts`）
+- **远程客户端与离线缓存**：`go/remote_agent.go`、`go/remote_offline_cache.go`、`go/workspace_files.go`、`go/internal/ai/retriever.go`
+- **[移动版远程代理服务器配置指南](remote_agent_server.md)** | **[`accordbible/agents`](https://github.com/accordbible/agents)**
