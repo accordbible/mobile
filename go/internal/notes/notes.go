@@ -128,7 +128,7 @@ func (s *Store) SaveNotepad(content string) error {
 	return s.SaveTopicNote("notepad", content)
 }
 
-// TopicNote describes either notepad.md or a file inside ~/accordbible/notes/topics/.
+// TopicNote describes either notepad.md or a file inside ~/accordbible/agentic-workspace/notes/topics/.
 type TopicNote struct {
 	Name    string `json:"name"`
 	Title   string `json:"title"`
@@ -183,7 +183,7 @@ func topicSnippet(raw []byte) string {
 	return s
 }
 
-// ListTopicNotes returns notepad.md followed by every .md file in ~/accordbible/notes/topics/.
+// ListTopicNotes returns notepad.md followed by every .md file in ~/accordbible/agentic-workspace/notes/topics/.
 func (s *Store) ListTopicNotes() []TopicNote {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

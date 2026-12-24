@@ -80,7 +80,7 @@ When `MANAGE_EXTERNAL_STORAGE` is granted, AccordBible reads directly from `/sto
 2. Using your Android **Files** app (or USB File Transfer from your computer), copy files into:
    - `Documents/accordbible/data/` *(main Bibles, commentaries, lexicons, audio, etc.)*
    - `Documents/accordbible/data_custom/` *(custom `.bible`, `.clause`, `.book`, `tagged_translations.sqlite`, etc.)*
-   - `Documents/accordbible/notes/` *(Markdown notes)*
+   - `Documents/accordbible/agentic-workspace/notes/` *(Markdown notes)*
 3. Restart the app (or tap **Rescan** in Settings) to load the newly added files.
 
 ### Launch or Reload the App

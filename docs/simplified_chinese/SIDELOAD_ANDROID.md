@@ -80,7 +80,7 @@ $ADB install -r frontend/android/app/build/outputs/apk/debug/app-debug.apk
 2. 使用 Android **文件** App（或通过 USB 文件传输从电脑）将文件复制到对应文件夹：
    - `Documents/accordbible/data/` *（主要圣经、注释书、原文字典、语音等）*
    - `Documents/accordbible/data_custom/` *（自定义 `.bible`、`.clause`、`.book`、`tagged_translations.sqlite` 等）*
-   - `Documents/accordbible/notes/` *（Markdown 笔记）*
+   - `Documents/accordbible/agentic-workspace/notes/` *（Markdown 笔记）*
 3. 重启 App（或在设置中点击**重新扫描**）即可加载新增的文件。
 
 ### 启动或重新加载应用

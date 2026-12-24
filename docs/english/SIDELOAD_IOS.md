@@ -77,7 +77,7 @@ iOS apps are sandboxed and read from their own `Documents/accordbible` container
 3. Drop your files into the corresponding subfolders:
    - `accordbible/data/` *(main Bibles, commentaries, lexicons, audio, etc.)*
    - `accordbible/data_custom/` *(custom `.bible`, `.clause`, `.book`, `tagged_translations.sqlite`, etc.)*
-   - `accordbible/notes/` *(Markdown notes)*
+   - `accordbible/agentic-workspace/notes/` *(Markdown notes)*
 4. Restart the app (or tap **Rescan** in Settings) to load the newly added files, or let the built-in **Library Setup** download the default libraries on first launch.
 
 ---

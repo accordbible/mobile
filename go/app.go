@@ -67,6 +67,7 @@ type App struct {
 	remoteCancel    context.CancelFunc
 	fileSourceMu    sync.Mutex
 	fileSourceMode  string // "remote" (default when remote agent configured) or "local"
+	remoteOffline   bool   // true when remote mode fell back to local offline cache
 }
 
 func NewApp() *App {
@@ -2228,7 +2229,10 @@ func (a *App) ExportMarkdown(defaultName, content string) (string, error) {
 	} else if !strings.HasSuffix(strings.ToLower(defaultName), ".md") {
 		defaultName += ".md"
 	}
-	notesDir := filepath.Join(a.cfg.UserDir, "notes")
+	notesDir := a.cfg.NotesDir
+	if strings.TrimSpace(notesDir) == "" {
+		notesDir = filepath.Join(a.cfg.UserDir, "agentic-workspace", "notes")
+	}
 	if isTopic {
 		notesDir = filepath.Join(notesDir, "topics")
 	}
@@ -2371,8 +2375,19 @@ func (a *App) ClearAgentSession(backend string) {
 }
 
 // RunAgentLookup answers a workspace slash command from the local database
-// scripts. Direct is false when the text should be sent to a CLI.
+// scripts (or the remote agent server when configured). Direct is false when
+// the text should be sent to a CLI.
 func (a *App) RunAgentLookup(query string) ai.AgentLookup {
+	if base, tok, ws := a.hasRemoteAgent(); base != "" {
+		ctx, cancel := context.WithTimeout(a.ctx, 60*time.Second)
+		defer cancel()
+		if res, err := a.remoteRunLookup(ctx, base, tok, ws, query); err == nil && res.Direct {
+			return res
+		}
+		// Remote server does not expose /lookup or workspace lacks that script:
+		// fall through so the prompt goes to the remote CLI agent instead of failing locally.
+		return ai.AgentLookup{}
+	}
 	text, direct, err := a.aiClient.RunLocalRetriever(a.ctx, a.workspaceDir(), query)
 	if !direct {
 		return ai.AgentLookup{}

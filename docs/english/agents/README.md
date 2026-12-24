@@ -1,43 +1,50 @@
-# AccordBible Agents & AI Chat
+# AccordBible Agents (Mobile)
 
-**AccordBible Agents** (`AiChatView.vue`) brings AI-assisted Bible study, **personas**, **skills**, **saved study workspace files**, conversation history, and **100% offline `/` lookups** right into the **AI** tab on your phone or the tool pane on your tablet.
+**AccordBible Agents** brings signed-in AI CLI agents (**Antigravity `agy`**, **Claude Code `claude`**, **Grok Build `grok`**, **Codex `codex`**), personas, skills, instant `/` Scripture lookups, and offline-cached study workspace files right into the **Agents** tab on Android and iOS.
 
----
-
-## Step-by-Step User Guide
-
-### 1. Open AccordBible Agents
-- **Phone (`< 768px`)**: Tap the **AI** tab in the bottom 5-tab navigation bar.
-- **Tablet / Desktop**: Open **Left Drawer → AccordBible Agents**, or press **`Cmd/Ctrl + G`**.
-- **Quote Directly from Scripture**: Select any text or tap a verse number → **Quote in Agents** (`smart_toy`) to pre-load the passage into your chat input!
-
-### 2. Choose a Backend, Persona & Skill
-1. Use the top-left **Backend selector** to choose your active local or remote agent backend.
-2. Tap **Tune (`tune`)** to expand the **Persona** and **Skill** selectors so you can tailor responses (e.g., exegetical scholar, sermon prep assistant, devotion guide, original-language tutor).
-3. To connect your mobile device to a self-hosted desktop/server running AccordBible Agents, see [Remote Agent Server Setup](remote_agent_server.md).
-
-### 3. Use Offline `/` Slash Commands
-Type `/` in the prompt box to open the autocomplete suggestion menu for fast offline lookups directly through the embedded Go engine—even without an internet connection!
-- Use **Arrow Up / Arrow Down** to navigate suggestions, and **Tab / Enter** to insert.
-
-### 4. Manage Conversations & Saved Studies
-- **History (`history`)**: Switch between saved conversations or delete old threads (each shows backend name and timestamp).
-- **New Conversation (`add_comment`)** / **Clear (`delete_sweep`)**: Start fresh anytime.
-- **Saved Studies (`folder`)**: Browse, open, edit, rename, save, delete, or export workspace Markdown documents right alongside your chat.
-- **Export (`download`)**: Export the current conversation to **`.docx`**.
-- **Share (`share`)**: Share via the native Android/iOS share sheet.
-- **Keyboard Shortcuts**: Press **`Cmd/Ctrl + Enter`** or **`Cmd/Ctrl + S`** to send a prompt.
+> **How Mobile Agents Work:** All offline Bible study, commentaries, lexicons, maps, and local notes run **100% locally on your phone/tablet**. Because desktop AI CLIs (`agy`, `claude`, `grok`, `codex`) cannot run natively on Android/iOS, AccordBible Mobile connects as a **client** to a **Remote Agent Server**.
 
 ---
 
-## Developer Guide
+## Two Ways to Connect AccordBible Mobile
 
-| Aspect | Implementation |
-| :--- | :--- |
-| **Component** | [AiChatView.vue](../../../frontend/src/components/ai/AiChatView.vue) (1,632 lines) |
-| **Agent Handoff** | `store.agentInbox` (`{ n, quotes, prompt }`) in [appStore.ts](../../../frontend/src/stores/appStore.ts) |
-| **Backend AI Package** | `go/internal/ai/` (`agents.go`, `client.go`, `retriever.go`, `agy_live.go`) |
-| **Remote Agent Client** | [go/remote_agent.go](../../../go/remote_agent.go) |
-| **Workspace Files** | [go/workspace_files.go](../../../go/workspace_files.go) — `ListWorkspaceFiles`, `ReadWorkspaceFile`, `SaveWorkspaceFile`, `DeleteWorkspaceFile`, `RenameWorkspaceFile`, `RevealWorkspaceFile`, `ExportWorkspaceFile`, `ReadAgentFileLink`, `ResolveAgentLink` |
-| **RPC Methods** | `GetMCPTools()`, `CancelAIChat()`, `GetWorkspaceBackends()`, `GetAgentBackends()`, `GetAgentCatalog(backend)`, `ClearAgentSession(backend)`, `RunAgentLookup(query)`, `StreamWorkspacePrompt(streamID, backend, prompt, persona, skill)`, `GetRemoteServerInfo(url, token)`, `GetWorkspaceFileSource()`, `SetWorkspaceFileSource(mode)` |
-| **Streaming Transport** | Local events stream over WebSocket `/events` (`workspace:event`); remote agents connect via the unified `accordbible/agents` / `remote-agent-server-client-app` REST + WebSocket protocol (`/api/workspaces/:ws/chat/stream` + `/events`). |
+### Option 1: Ask a Developer / Server Owner for a Pairing URI *(Easiest)*
+If someone (such as a developer, church team, or yourself on another machine) already runs an AccordBible Agent Server:
+
+1. Ask them for the **`Pairing URI`** (`agentapp://connect?url=...&token=...`) — or the **Server URL** and **Token**.
+2. Open **AccordBible Mobile → Settings (gear icon) → AccordBible Agents**.
+3. Paste the Pairing URI into **Paste Pairing URI** and tap **Import URI** (or enter URL + Token manually and tap **Test & Load**).
+4. Tap **Save**, then open the **Agents** tab.
+
+---
+
+### Option 2: Set Up Your Own Remote Agent Server
+Run your own standalone agent server on a Mac, Linux PC, Windows PC, or cloud VPS:
+
+1. Follow the server installation and startup instructions at **[https://github.com/accordbible/agents](https://github.com/accordbible/agents)** (`accordbible-agent-server`, default port `33378`, automatic workspace & Bible database setup) — or read our [Mobile Remote Agent Server Setup Guide](remote_agent_server.md).
+   - *Already running **[Remote Agent Server & Client App](https://github.com/eliranwong/remote-agent-server-client-app)** (port `9420`)?* Simply add `~/accordbible/agentic-workspace` to your existing server—no second server is needed.
+2. Copy the **`Pairing URI:`** (`agentapp://connect?...`) printed by the server on startup.
+3. Open **AccordBible Mobile → Settings → AccordBible Agents**, paste the Pairing URI into **Paste Pairing URI**, tap **Import URI**, and tap **Save**.
+
+---
+
+## Using Agents & Reading Files Offline
+
+- **Open AccordBible Agents**: Tap the **Agents** tab in the bottom navigation bar (or **Quote in Agents** from any verse / highlight).
+- **Backend, Persona & Skill**: Pick your remote CLI backend from the top-left selector and tap **Tune (`tune`)** to choose a Persona and Skill.
+- **Quick Lookups (`⋮ More` Menu & `/` Commands)**: Tap the top-right **⋮ (More)** button—or type `/` in the prompt box—for fast lookups (`/bible`, `/commentary`, `/xrefs`, `/lexicon`, `/morphology`, `/interlinear`, `/original`, `/search`, `/summary`, `/analysis`, `/testimony`) and skills like `/update-agents`.
+- **Quote & Suggestions**: Use the compact icon buttons above the prompt box to **Quote highlight** (`format_quote`), **Quote this verse** (`menu_book`), or open **Suggestion** (`auto_awesome`) presets, plus toggle **Auto-scroll**.
+- **Saved Studies & Offline Reading (`folder`)**:
+  - Tap the **Folder** button to browse, filter, create, edit, rename, delete, and export workspace files (`studies/`, `preferences/`, `images/`, `export/`, `bibles/`, `notes/`).
+  - **Automatic Read-Through Cache**: Every remote study or image you open is automatically cached locally on your device.
+  - **Sync Offline Button (`download_for_offline`)**: Tap the **Sync Offline** icon in the Files drawer header to incrementally mirror all remote workspace files into your phone's local cache (`.remote-cache/`), without touching your local `notes/` or Google Drive sync.
+  - **Offline Fallback**: When you have no internet (e.g., Airplane Mode), the Files drawer automatically shows an **`Offline`** badge and lets you read all cached remote studies, images, and local notes.
+- **Smart Reply Links**: Tapping scripture links jumps to the local Bible pane; tapping study or image links opens them in the study reader (online or from offline cache).
+- **History / Export / Share**: Switch conversations (`history`), start fresh (`add_comment`), clear (`delete_sweep`), export `.docx` (`download`), or share (`share`).
+
+---
+
+## More Documentation
+
+- **[Mobile Remote Agent Server Setup Guide](remote_agent_server.md)**
+- **[AccordBible Agents Server Repo (`accordbible/agents`)](https://github.com/accordbible/agents)**

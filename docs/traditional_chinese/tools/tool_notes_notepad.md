@@ -1,6 +1,6 @@
 # 筆記、筆記本與 Google Drive 同步
 
-**同心聖經** 採用**本地優先（Local-First）**設計儲存您的研經筆記：每則筆記皆以標準 **Markdown（`.md`）** 檔案儲存在裝置本機（Android 為 `Documents/accordbible/notes/`；iOS 為 Apple **「檔案」** App 中的 **我的 iPhone / iPad → 同心聖經 → notes/**），並支援選用的 Google Drive 雙向同步與 `.zip` 備份封存。
+**同心聖經** 採用**本地優先（Local-First）**設計儲存您的研經筆記：每則筆記皆以標準 **Markdown（`.md`）** 檔案儲存在裝置本機（Android 為 `Documents/accordbible/agentic-workspace/notes/`；iOS 為 Apple **「檔案」** App 中的 **我的 iPhone / iPad → 同心聖經 → notes/**），並支援選用的 Google Drive 雙向同步與 `.zip` 備份封存。
 
 ---
 

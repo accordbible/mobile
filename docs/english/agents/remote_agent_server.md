@@ -49,7 +49,8 @@ On first run, `accordbible-agent-server` automatically initializes `~/accordbibl
 
 | Responsibility | Where It Runs | Notes |
 |---|---|---|
-| **Offline Bible Study & `/` Lookups** | **Phone / Tablet** | Local SQLite databases work even in Airplane Mode. |
+| **Offline Bible Study & Tools** | **Phone / Tablet** | Local SQLite databases work even in Airplane Mode. |
+| **Fast `/` Lookups** (`/bible`, `/commentary`, etc.) | **Remote Agent Server** | Calls `POST /api/workspaces/:ws/lookup` on `accordbible-agent-server` (and automatically falls through to the remote CLI if connected to a server without `/lookup`). |
 | **AI CLI Agents** (`agy`, `claude`, `grok`, `codex`) | **Remote Agent Server** | Streams live reasoning, tool calls, and replies over `/events` WebSocket + `POST /api/workspaces/:ws/chat/stream` with process-group stop (`POST /chat/cancel`). |
-| **Agent Workspace Files (`studies/`, `images/`, etc.)** | **Remote Agent Server** | When connected, the AI tab's Files panel browses, reads, edits, renames, and deletes files directly on the remote workspace (with a **Remote / Local** toggle and automatic offline fallback to local device files). |
+| **Agent Workspace Files (`studies/`, `preferences/`, `images/`, etc.)** | **Remote Agent Server + Offline Cache** | When connected, the AI tab's touch-friendly Files drawer (with **Filter files…** and full-row folder/file tap) browses, reads, edits, renames, and deletes files directly on the remote workspace. Every remote file you open is automatically cached locally for offline reading, and you can tap the **Sync Offline** (`download_for_offline`) button to incrementally mirror all remote workspace files into the local offline cache (`.remote-cache/`) without affecting local `notes/` or Google Drive sync. When offline, the drawer automatically switches to the **Offline** cache and merges any local notes. |
 | **Smart Reply Links** | **Hybrid** | Clicking scripture references jumps straight to the local Bible pane; clicking generated `.md` studies or images opens them directly from the remote workspace reader. |

@@ -83,11 +83,11 @@ func TestMobileUnifiedRemoteAgentClient(t *testing.T) {
 				"workspaceId": "accordbible",
 				"nodes": []map[string]any{
 					{
-						"name":  "studies",
-						"path":  "studies",
-						"isDir": true,
+						"id":    "studies",
+						"label": "studies",
+						"dir":   true,
 						"children": []map[string]any{
-							{"name": "romans8.md", "path": "studies/romans8.md", "isDir": false},
+							{"id": "studies/romans8.md", "label": "romans8.md", "dir": false},
 						},
 					},
 				},
@@ -102,10 +102,10 @@ func TestMobileUnifiedRemoteAgentClient(t *testing.T) {
 				return
 			}
 			writeJSON(w, http.StatusOK, map[string]any{
-				"path":    p,
-				"name":    filepath.Base(p),
-				"kind":    "markdown",
-				"content": content,
+				"path": p,
+				"name": filepath.Base(p),
+				"kind": "markdown",
+				"text": content,
 			})
 		case r.URL.Path == "/api/workspaces/accordbible/file" && r.Method == http.MethodPut:
 			var body struct {
@@ -117,6 +117,16 @@ func TestMobileUnifiedRemoteAgentClient(t *testing.T) {
 			savedFiles[body.Path] = body.Content
 			mu.Unlock()
 			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "path": body.Path})
+		case r.URL.Path == "/api/workspaces/accordbible/lookup" && r.Method == http.MethodPost:
+			var body struct {
+				Query string `json:"query"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if strings.HasPrefix(body.Query, "/bible") {
+				writeJSON(w, http.StatusOK, map[string]any{"direct": true, "text": "John 3:16 — For God so loved the world"})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"direct": false, "text": ""})
 		case r.URL.Path == "/api/workspaces/accordbible/chat/stream":
 			var body struct {
 				StreamID string `json:"streamId"`
@@ -197,6 +207,16 @@ func TestMobileUnifiedRemoteAgentClient(t *testing.T) {
 		t.Fatalf("GetAgentCatalog = %+v", cat)
 	}
 
+	// 2b. Remote slash-command lookup (direct answer + graceful CLI fallthrough)
+	gotLookup := app.RunAgentLookup("/bible John 3:16")
+	if !gotLookup.Direct || !strings.Contains(gotLookup.Text, "John 3:16") {
+		t.Fatalf("remote RunAgentLookup(/bible) = %+v", gotLookup)
+	}
+	missLookup := app.RunAgentLookup("/sermon John 3:16")
+	if missLookup.Direct {
+		t.Fatalf("expected non-lookup slash command to fall through to CLI, got %+v", missLookup)
+	}
+
 	// 3. Remote workspace file tree, read, save, and remote link resolution
 	tree := app.ListWorkspaceFiles()
 	if len(tree) != 1 || tree[0].ID != "studies" || len(tree[0].Children) != 1 || tree[0].Children[0].ID != "studies/romans8.md" {
@@ -213,6 +233,11 @@ func TestMobileUnifiedRemoteAgentClient(t *testing.T) {
 	if err != nil || link.Kind != "file" || !strings.Contains(link.Text, "Saved Remotely") {
 		t.Fatalf("remote ResolveAgentLink(file) = %+v %v", link, err)
 	}
+	// A file link whose display label contains a Bible reference must still open the file, not jump to the verse.
+	verseLabeledFile, err := app.ResolveAgentLink("studies/romans8.md", "Romans 8:1 Study")
+	if err != nil || verseLabeledFile.Kind != "file" || !strings.Contains(verseLabeledFile.Text, "Romans 8 Study") {
+		t.Fatalf("remote ResolveAgentLink(verse-labeled file) = %+v %v", verseLabeledFile, err)
+	}
 	refLink, err := app.ResolveAgentLink("", "John 3:16")
 	if err != nil || refLink.Kind != "bible" || refLink.Book != 43 || refLink.Chapter != 3 || refLink.Verse != 16 {
 		t.Fatalf("ResolveAgentLink(scripture) = %+v %v", refLink, err)
@@ -221,7 +246,7 @@ func TestMobileUnifiedRemoteAgentClient(t *testing.T) {
 	// 4. Local file toggle
 	app.SetWorkspaceFileSource("local")
 	localTree := app.ListWorkspaceFiles()
-	if len(localTree) != 1 || localTree[0].Children[0].ID != "studies/offline_local.md" {
+	if len(localTree) < 1 || localTree[0].ID != "studies" || len(localTree[0].Children) != 1 || localTree[0].Children[0].ID != "studies/offline_local.md" {
 		t.Fatalf("local ListWorkspaceFiles = %+v", localTree)
 	}
 	app.SetWorkspaceFileSource("remote")

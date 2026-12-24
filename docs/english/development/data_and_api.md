@@ -23,7 +23,7 @@ Complete reference for the Go backend API exposed by `go/server.go`, `go/app.go`
 | `/bookmedia/<path>` | `GET` | Serves images/media referenced inside reference books (`data/books/` and `data_custom/books/`). |
 
 > [!NOTE]
-> When `ACCORDBIBLE_SERVER_TOKEN` (or legacy `BIBLEMATE_SERVER_TOKEN`) is set, all endpoints except `/health` require either `Authorization: Bearer <token>` or `?token=<token>`.
+> The embedded Go HTTP bridge listens on loopback (`127.0.0.1`) only. For remote AI agents, AccordBible Mobile connects as a client to the standalone [`accordbible/agents`](https://github.com/accordbible/agents) server (`:33378`) or `remote-agent-server-client-app` (`:9420`).
 
 ### Blocked RPC Methods
 The following methods on `*App` are intentionally blocked from `/rpc/*` for safety:

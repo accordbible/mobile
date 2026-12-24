@@ -45,6 +45,12 @@ type RemoteServerInfo struct {
 }
 
 type remoteTreeNode struct {
+	ID       string           `json:"id"`
+	Label    string           `json:"label"`
+	Dir      bool             `json:"dir"`
+	Size     int64            `json:"size,omitempty"`
+	ModTime  int64            `json:"modTime,omitempty"`
+	// Backwards-compatible fallback fields if another server uses name/path/isDir
 	Name     string           `json:"name"`
 	Path     string           `json:"path"`
 	IsDir    bool             `json:"isDir"`
@@ -63,6 +69,8 @@ type remoteFileDoc struct {
 	Path     string `json:"path"`
 	Name     string `json:"name"`
 	Kind     string `json:"kind"`
+	Text     string `json:"text,omitempty"`
+	DataURL  string `json:"dataUrl,omitempty"`
 	Content  string `json:"content,omitempty"`
 	Size     int64  `json:"size,omitempty"`
 	ModTime  int64  `json:"modTime,omitempty"`
@@ -211,6 +219,14 @@ func (a *App) remoteGetCatalog(ctx context.Context, baseURL, token, ws, backend 
 	return remoteHTTPJSON[ai.AgentCatalog](ctx, 8*time.Second, http.MethodGet, baseURL, token, path, nil)
 }
 
+func (a *App) remoteRunLookup(ctx context.Context, baseURL, token, ws, query string) (ai.AgentLookup, error) {
+	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
+	path := fmt.Sprintf("/api/workspaces/%s/lookup", url.PathEscape(wsID))
+	return remoteHTTPJSON[ai.AgentLookup](ctx, 60*time.Second, http.MethodPost, baseURL, token, path, map[string]string{
+		"query": query,
+	})
+}
+
 func (a *App) remoteCancelChat(baseURL, token, ws string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -343,12 +359,24 @@ func convertRemoteTreeNodes(nodes []remoteTreeNode) []WorkspaceNode {
 	}
 	out := make([]WorkspaceNode, 0, len(nodes))
 	for _, n := range nodes {
-		item := WorkspaceNode{
-			ID:    n.Path,
-			Label: n.Name,
-			Dir:   n.IsDir,
+		id := n.ID
+		if id == "" {
+			id = n.Path
 		}
-		if n.IsDir {
+		label := n.Label
+		if label == "" {
+			label = n.Name
+		}
+		if label == "" {
+			label = filepath.Base(id)
+		}
+		isDir := n.Dir || n.IsDir
+		item := WorkspaceNode{
+			ID:    id,
+			Label: label,
+			Dir:   isDir,
+		}
+		if isDir {
 			item.Children = convertRemoteTreeNodes(n.Children)
 		}
 		out = append(out, item)
@@ -397,6 +425,12 @@ func (a *App) remoteReadWorkspaceFile(ctx context.Context, baseURL, token, ws, r
 	}
 	lower := strings.ToLower(doc.Name)
 	if doc.Kind == "image" || strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") || strings.HasSuffix(lower, ".webp") || strings.HasSuffix(lower, ".gif") {
+		if strings.TrimSpace(doc.DataURL) != "" {
+			out.Kind = "image"
+			out.Image = doc.DataURL
+			a.cacheRemoteDoc(cleanRel, out, doc.ModTime)
+			return out, nil
+		}
 		rawPath := fmt.Sprintf("/api/workspaces/%s/raw?path=%s", url.PathEscape(wsID), url.QueryEscape(doc.Path))
 		rawBytes, ctype, rerr := remoteHTTPBytes(ctx, 20*time.Second, baseURL, token, rawPath)
 		if rerr != nil {
@@ -407,6 +441,7 @@ func (a *App) remoteReadWorkspaceFile(ctx context.Context, baseURL, token, ws, r
 		}
 		out.Kind = "image"
 		out.Image = "data:" + ctype + ";base64," + base64.StdEncoding.EncodeToString(rawBytes)
+		a.cacheRemoteBytes(out.Path, rawBytes, doc.ModTime)
 		return out, nil
 	}
 	if strings.HasSuffix(lower, ".docx") {
@@ -414,7 +449,12 @@ func (a *App) remoteReadWorkspaceFile(ctx context.Context, baseURL, token, ws, r
 		return out, nil
 	}
 	out.Kind = "md"
-	out.Text = doc.Content
+	if doc.Text != "" {
+		out.Text = doc.Text
+	} else {
+		out.Text = doc.Content
+	}
+	a.cacheRemoteDoc(cleanRel, out, doc.ModTime)
 	return out, nil
 }
 
@@ -426,6 +466,9 @@ func (a *App) remoteSaveWorkspaceFile(ctx context.Context, baseURL, token, ws, r
 		"content":         content,
 		"expectedModTime": 0,
 	})
+	if err == nil {
+		a.cacheRemoteBytes(rel, []byte(content), time.Now().Unix())
+	}
 	return err
 }
 
@@ -433,6 +476,9 @@ func (a *App) remoteDeleteWorkspaceFile(ctx context.Context, baseURL, token, ws,
 	wsID := a.resolveRemoteWorkspace(ctx, baseURL, token, ws)
 	path := fmt.Sprintf("/api/workspaces/%s/file?path=%s", url.PathEscape(wsID), url.QueryEscape(rel))
 	_, err := remoteHTTPJSON[map[string]any](ctx, 15*time.Second, http.MethodDelete, baseURL, token, path, nil)
+	if err == nil {
+		a.removeCachedRemoteFile(rel)
+	}
 	return err
 }
 
@@ -449,10 +495,12 @@ func (a *App) remoteRenameWorkspaceFile(ctx context.Context, baseURL, token, ws,
 	if err != nil {
 		return "", err
 	}
+	next := newRel
 	if res.Path != "" {
-		return res.Path, nil
+		next = res.Path
 	}
-	return newRel, nil
+	a.renameCachedRemoteFile(oldRel, next)
+	return next, nil
 }
 
 func (a *App) remoteExportWorkspaceFile(ctx context.Context, baseURL, token, ws, rel string) (string, error) {

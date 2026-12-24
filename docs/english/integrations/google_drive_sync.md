@@ -1,7 +1,7 @@
 # Google Drive Notes Sync — Setup & Troubleshooting (Mobile)
 
 **AccordBible Mobile** stores your personal Markdown notes locally on your device — completely functional **without** any cloud setup:
-- **Android**: `/storage/emulated/0/Documents/accordbible/notes/` (or app-private `files/accordbible/notes/`)
+- **Android**: `/storage/emulated/0/Documents/accordbible/agentic-workspace/notes/` (or app-private `files/accordbible/agentic-workspace/notes/`)
 - **iOS / iPadOS**: **Files app → On My iPhone / iPad → AccordBible → notes/**
 
 Google Drive sync is **optional** and uses **your own Google Cloud OAuth 2.0 credentials** to store notes privately in Drive's hidden **App Data folder** (`drive.appdata`).

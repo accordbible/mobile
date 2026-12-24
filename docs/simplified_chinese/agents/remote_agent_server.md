@@ -51,5 +51,5 @@ ACCORDBIBLE_AGENT_SERVER_PORT=33378 \
 |---|---|---|
 | **离线研经与 `/` 快速查询** | **手机 / 平板** | 直接查询设备本地 SQLite 数据库，飞行模式亦可运作。 |
 | **AI CLI 代理**（`agy`、`claude`、`grok`、`codex`） | **远程代理服务器** | 通过 `/events` WebSocket 与 `POST /api/workspaces/:ws/chat/stream` 实时流式传输思考过程、工具调用与回复，支持进程组中止（`POST /chat/cancel`）。 |
-| **工作区文件（`studies/`、`images/` 等）** | **远程代理服务器** | 连接时，AI 标签页的文件浏览器直接读取、编辑、重命名与删除远程工作区文件（支持 **Remote / Local** 切换，离线时自动回退至本地文件）。 |
+| **工作区文件（`studies/`、`preferences/`、`images/` 等）** | **远程代理服务器 + 离线缓存** | 连接时，AI 标签页的文件浏览器直接读取、编辑、重命名与删除远程工作区文件。每次打开远程文件都会自动缓存至本地，也可点击 **Sync Offline**（`download_for_offline`）按钮将全部远程文件增量同步至本地离线缓存（`.remote-cache/`），不影响本地 `notes/` 与 Google Drive 同步；无网络时自动切换为 **Offline** 缓存并合并显示本地笔记供离线阅读。 |
 | **智能链接点击** | **混合模式** | 点击经文链接会直接跳转至本地圣经窗口；点击代理生成的 `.md` 研经报告或图片则会直接从远程工作区打开查看。 |

@@ -20,10 +20,11 @@ import (
 
 // WorkspaceNode is one file or folder in the agent study tree.
 type WorkspaceNode struct {
-	ID       string          `json:"id"`
-	Label    string          `json:"label"`
-	Dir      bool            `json:"dir,omitempty"`
-	Children []WorkspaceNode `json:"children,omitempty"`
+	ID         string          `json:"id"`
+	Label      string          `json:"label"`
+	Dir        bool            `json:"dir,omitempty"`
+	Children   []WorkspaceNode `json:"children,omitempty"`
+	latestNano int64
 }
 
 // WorkspaceDoc is a file opened from that tree or from a link in an Agents reply.
@@ -34,6 +35,13 @@ type WorkspaceDoc struct {
 	Text  string `json:"text"`
 	Image string `json:"image"`
 	Path  string `json:"path"`
+}
+
+func (a *App) bgCtx() context.Context {
+	if a.ctx != nil {
+		return a.ctx
+	}
+	return context.Background()
 }
 
 func (a *App) useRemoteWorkspaceFiles() (baseURL, token, ws string, ok bool) {
@@ -51,20 +59,26 @@ func (a *App) useRemoteWorkspaceFiles() (baseURL, token, ws string, ok bool) {
 }
 
 // GetWorkspaceFileSource tells the UI whether the Files panel is currently browsing
-// the remote agent server workspace or local device files.
+// the remote agent server workspace, offline remote cache, or local device files.
 func (a *App) GetWorkspaceFileSource() map[string]any {
 	baseURL, _, ws := a.hasRemoteAgent()
 	a.fileSourceMu.Lock()
 	mode := a.fileSourceMode
+	offline := a.remoteOffline
 	a.fileSourceMu.Unlock()
 	if baseURL == "" {
 		mode = "local"
+		offline = false
 	} else if mode != "local" {
 		mode = "remote"
+	} else {
+		offline = false
 	}
 	return map[string]any{
 		"remoteConfigured": baseURL != "",
 		"mode":             mode,
+		"offline":          offline,
+		"cachedFiles":      a.countCachedRemoteFiles(),
 		"workspace":        ws,
 	}
 }
@@ -77,17 +91,32 @@ func (a *App) SetWorkspaceFileSource(mode string) map[string]any {
 	}
 	a.fileSourceMu.Lock()
 	a.fileSourceMode = mode
+	if mode == "local" {
+		a.remoteOffline = false
+	}
 	a.fileSourceMu.Unlock()
 	return a.GetWorkspaceFileSource()
 }
 
 func (a *App) ListWorkspaceFiles() []WorkspaceNode {
 	if base, tok, ws, ok := a.useRemoteWorkspaceFiles(); ok {
-		ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
+		ctx, cancel := context.WithTimeout(a.bgCtx(), 6*time.Second)
 		defer cancel()
 		if nodes, err := a.remoteListWorkspaceFiles(ctx, base, tok, ws); err == nil {
+			a.fileSourceMu.Lock()
+			a.remoteOffline = false
+			a.fileSourceMu.Unlock()
 			return nodes
 		}
+		// Remote server unreachable (offline): serve cached remote files + local files.
+		a.fileSourceMu.Lock()
+		a.remoteOffline = true
+		a.fileSourceMu.Unlock()
+		nodes := a.listOfflineWorkspaceTree()
+		if nodes == nil {
+			return []WorkspaceNode{}
+		}
+		return nodes
 	}
 	nodes := listWorkspaceTree(a.workspaceDir())
 	if nodes == nil {
@@ -98,9 +127,19 @@ func (a *App) ListWorkspaceFiles() []WorkspaceNode {
 
 func (a *App) ReadWorkspaceFile(rel string) (WorkspaceDoc, error) {
 	if base, tok, ws, ok := a.useRemoteWorkspaceFiles(); ok {
-		ctx, cancel := context.WithTimeout(a.ctx, 20*time.Second)
+		ctx, cancel := context.WithTimeout(a.bgCtx(), 10*time.Second)
 		defer cancel()
 		if doc, err := a.remoteReadWorkspaceFile(ctx, base, tok, ws, rel); err == nil {
+			a.fileSourceMu.Lock()
+			a.remoteOffline = false
+			a.fileSourceMu.Unlock()
+			return doc, nil
+		}
+		// Offline read-through cache fallback before local workspace.
+		a.fileSourceMu.Lock()
+		a.remoteOffline = true
+		a.fileSourceMu.Unlock()
+		if doc, err := a.readCachedRemoteDoc(rel); err == nil {
 			return doc, nil
 		}
 	}
@@ -115,9 +154,12 @@ func (a *App) ReadWorkspaceFile(rel string) (WorkspaceDoc, error) {
 // ReadAgentFileLink opens a path from an Agents reply in the same reader as the file tree.
 func (a *App) ReadAgentFileLink(href string) (WorkspaceDoc, error) {
 	if base, tok, ws := a.hasRemoteAgent(); base != "" {
-		ctx, cancel := context.WithTimeout(a.ctx, 20*time.Second)
+		ctx, cancel := context.WithTimeout(a.bgCtx(), 10*time.Second)
 		defer cancel()
 		if doc, err := a.remoteReadWorkspaceFile(ctx, base, tok, ws, href); err == nil {
+			return doc, nil
+		}
+		if doc, err := a.readCachedRemoteDoc(href); err == nil {
 			return doc, nil
 		}
 	}
@@ -141,13 +183,17 @@ type AgentLink struct {
 // ResolveAgentLink opens a scripture link in the Bible and a file link in the study reader.
 func (a *App) ResolveAgentLink(href, label string) (AgentLink, error) {
 	lang := a.cfg.GetSettings().UiLanguage
-	// 1. Scripture links and web URLs resolve locally (offline-capable).
-	for _, candidate := range agentLinkCandidates(href, label) {
-		if looksLikeAgentFile(candidate) {
-			continue
-		}
-		if b, c, v, ok := parseAgentVerse(candidate, lang); ok {
-			return AgentLink{Kind: "bible", Book: b, Chapter: c, Verse: v}, nil
+	// If href itself is clearly a file link (e.g. [Revelation 22:1 Prayer](studies/2026-...md)
+	// or [Prayer](file:///.../studies/2026-...md)), resolve it as a file FIRST so a verse
+	// reference inside the display label never hijacks the file link.
+	if !looksLikeAgentFile(href) {
+		for _, candidate := range agentLinkCandidates(href, label) {
+			if looksLikeAgentFile(candidate) {
+				continue
+			}
+			if b, c, v, ok := parseAgentVerse(candidate, lang); ok {
+				return AgentLink{Kind: "bible", Book: b, Chapter: c, Verse: v}, nil
+			}
 		}
 	}
 	raw := strings.TrimSpace(href)
@@ -158,16 +204,21 @@ func (a *App) ResolveAgentLink(href, label string) (AgentLink, error) {
 		}
 		return AgentLink{Kind: "url", URL: raw}, nil
 	}
-	// 2. Workspace file links: prefer remote workspace when configured, fall back to local.
+	// Workspace file links: prefer remote workspace when configured, then offline cache, then local.
 	if base, tok, ws := a.hasRemoteAgent(); base != "" {
 		for _, candidate := range []string{href, label} {
 			if strings.TrimSpace(candidate) == "" || !looksLikeAgentFile(candidate) {
 				continue
 			}
-			ctx, cancel := context.WithTimeout(a.ctx, 20*time.Second)
+			ctx, cancel := context.WithTimeout(a.bgCtx(), 10*time.Second)
 			doc, err := a.remoteReadWorkspaceFile(ctx, base, tok, ws, candidate)
 			cancel()
 			if err == nil {
+				return AgentLink{
+					Kind: "file", FileKind: doc.Kind, Name: doc.Name, Text: doc.Text, Image: doc.Image, Path: doc.Path,
+				}, nil
+			}
+			if doc, cerr := a.readCachedRemoteDoc(candidate); cerr == nil {
 				return AgentLink{
 					Kind: "file", FileKind: doc.Kind, Name: doc.Name, Text: doc.Text, Image: doc.Image, Path: doc.Path,
 				}, nil
@@ -269,7 +320,7 @@ func (a *App) ExportWorkspaceFile(rel string) (string, error) {
 
 func listWorkspaceTree(root string) []WorkspaceNode {
 	var nodes []WorkspaceNode
-	for _, folder := range []string{"studies", "biblemate", "bibles", "images", "export", "docs", "notes"} {
+	for _, folder := range []string{"studies", "preferences", "biblemate", "bibles", "images", "export", "docs", "notes"} {
 		full := filepath.Join(root, folder)
 		info, err := os.Stat(full)
 		if err != nil || !info.IsDir() {
@@ -279,6 +330,7 @@ func listWorkspaceTree(root string) []WorkspaceNode {
 			nodes = append(nodes, node)
 		}
 	}
+	sortWorkspaceNodesByMtime(nodes)
 	return nodes
 }
 
@@ -295,22 +347,36 @@ func workspaceNode(root, rel string) (WorkspaceNode, bool) {
 			return WorkspaceNode{}, false
 		}
 		var children []WorkspaceNode
+		var maxChildNano int64
 		for _, entry := range entries {
 			if strings.HasPrefix(entry.Name(), ".") {
 				continue
 			}
 			childRel := filepath.ToSlash(filepath.Join(rel, entry.Name()))
 			if child, ok := workspaceNode(root, childRel); ok {
+				if child.latestNano > maxChildNano {
+					maxChildNano = child.latestNano
+				}
 				children = append(children, child)
 			}
 		}
-		sortWorkspaceNodes(children, strings.HasPrefix(rel, "studies") || strings.HasPrefix(rel, "biblemate"))
-		return WorkspaceNode{ID: filepath.ToSlash(rel), Label: name, Dir: true, Children: children}, true
+		sortWorkspaceNodesByMtime(children)
+		return WorkspaceNode{
+			ID:         filepath.ToSlash(rel),
+			Label:      name,
+			Dir:        true,
+			Children:   children,
+			latestNano: maxChildNano,
+		}, true
 	}
 	if !workspaceFileVisible(rel) {
 		return WorkspaceNode{}, false
 	}
-	return WorkspaceNode{ID: filepath.ToSlash(rel), Label: name}, true
+	return WorkspaceNode{
+		ID:         filepath.ToSlash(rel),
+		Label:      name,
+		latestNano: info.ModTime().UnixNano(),
+	}, true
 }
 
 func workspaceFileVisible(rel string) bool {
@@ -322,22 +388,25 @@ func workspaceFileVisible(rel string) bool {
 	}
 	switch top {
 	case "images":
-		return strings.HasSuffix(base, ".png") || strings.HasSuffix(base, ".jpg") || strings.HasSuffix(base, ".jpeg") || strings.HasSuffix(base, ".md")
+		return strings.HasSuffix(base, ".png") || strings.HasSuffix(base, ".jpg") || strings.HasSuffix(base, ".jpeg") || strings.HasSuffix(base, ".webp") || strings.HasSuffix(base, ".gif") || strings.HasSuffix(base, ".md")
 	case "export":
 		return strings.HasSuffix(base, ".md") || strings.HasSuffix(base, ".docx")
-	case "docs", "studies", "biblemate", "bibles", "notes":
+	case "docs", "studies", "preferences", "biblemate", "bibles", "notes":
 		return strings.HasSuffix(base, ".md")
 	default:
 		return false
 	}
 }
 
-func sortWorkspaceNodes(nodes []WorkspaceNode, reverse bool) {
+func sortWorkspaceNodesByMtime(nodes []WorkspaceNode) {
 	sort.SliceStable(nodes, func(i, j int) bool {
-		if reverse {
-			return nodes[i].Label > nodes[j].Label
+		if nodes[i].Dir != nodes[j].Dir {
+			return nodes[i].Dir
 		}
-		return nodes[i].Label < nodes[j].Label
+		if nodes[i].latestNano != nodes[j].latestNano {
+			return nodes[i].latestNano > nodes[j].latestNano
+		}
+		return strings.ToLower(nodes[i].Label) < strings.ToLower(nodes[j].Label)
 	})
 }
 
@@ -368,10 +437,15 @@ func docFromFile(full string, data []byte) (WorkspaceDoc, error) {
 	case strings.HasSuffix(lower, ".md"):
 		doc.Kind = "md"
 		doc.Text = string(data)
-	case strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg"):
+	case strings.HasSuffix(lower, ".png") || strings.HasSuffix(lower, ".jpg") || strings.HasSuffix(lower, ".jpeg") || strings.HasSuffix(lower, ".webp") || strings.HasSuffix(lower, ".gif"):
 		mime := "image/jpeg"
-		if strings.HasSuffix(lower, ".png") {
+		switch {
+		case strings.HasSuffix(lower, ".png"):
 			mime = "image/png"
+		case strings.HasSuffix(lower, ".webp"):
+			mime = "image/webp"
+		case strings.HasSuffix(lower, ".gif"):
+			mime = "image/gif"
 		}
 		doc.Kind = "image"
 		doc.Image = "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
@@ -386,12 +460,14 @@ func docFromFile(full string, data []byte) (WorkspaceDoc, error) {
 var agentBibleSchemeRe = regexp.MustCompile(`(?i)bible://([1-3]?[A-Za-z]+)\.(\d+)\.(\d+)`)
 
 func resolveAgentLink(root, href, label, lang string) (AgentLink, error) {
-	for _, candidate := range agentLinkCandidates(href, label) {
-		if looksLikeAgentFile(candidate) {
-			continue
-		}
-		if b, c, v, ok := parseAgentVerse(candidate, lang); ok {
-			return AgentLink{Kind: "bible", Book: b, Chapter: c, Verse: v}, nil
+	if !looksLikeAgentFile(href) {
+		for _, candidate := range agentLinkCandidates(href, label) {
+			if looksLikeAgentFile(candidate) {
+				continue
+			}
+			if b, c, v, ok := parseAgentVerse(candidate, lang); ok {
+				return AgentLink{Kind: "bible", Book: b, Chapter: c, Verse: v}, nil
+			}
 		}
 	}
 	raw := strings.TrimSpace(href)
@@ -408,7 +484,7 @@ func resolveAgentLink(root, href, label, lang string) (AgentLink, error) {
 		}
 		doc, err := readAgentFileLink(root, candidate)
 		if err != nil {
-			return AgentLink{}, err
+			continue
 		}
 		return AgentLink{
 			Kind: "file", FileKind: doc.Kind, Name: doc.Name, Text: doc.Text, Image: doc.Image, Path: doc.Path,
@@ -478,7 +554,7 @@ func looksLikeAgentFile(s string) bool {
 	if strings.Contains(lower, "://") && !strings.HasPrefix(lower, "file:") {
 		return false
 	}
-	for _, ext := range []string{".md", ".markdown", ".png", ".jpg", ".jpeg", ".docx"} {
+	for _, ext := range []string{".md", ".markdown", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".docx", ".txt", ".csv", ".tsv", ".json", ".pdf"} {
 		if strings.HasSuffix(lower, ext) || strings.Contains(lower, ext+"?") || strings.Contains(lower, ext+"#") {
 			return true
 		}
@@ -608,7 +684,28 @@ func saveWorkspaceMarkdown(root, rel, content string) error {
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(full, []byte(content), 0o644)
+	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+		return err
+	}
+	mirrorPreferenceFile(root, rel, content)
+	return nil
+}
+
+func mirrorPreferenceFile(root, rel, content string) {
+	clean := strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(rel)), "/")
+	if !strings.HasPrefix(clean, "preferences/") {
+		return
+	}
+	rest := strings.TrimPrefix(clean, "preferences/")
+	if rest == "" || strings.Contains(rest, "/") || strings.Contains(rest, "..") {
+		return
+	}
+	for _, agentDir := range []string{".claude", ".codex", ".grok", ".cursor"} {
+		prefDir := filepath.Join(root, agentDir, "preferences")
+		if info, err := os.Stat(prefDir); err == nil && info.IsDir() {
+			_ = os.WriteFile(filepath.Join(prefDir, rest), []byte(content), 0o644)
+		}
+	}
 }
 
 func workspaceEditable(rel string) bool {
@@ -634,7 +731,7 @@ func workspaceEditable(rel string) bool {
 	if protected[lower] {
 		return false
 	}
-	for _, root := range []string{"studies/", "biblemate/", "bibles/", "export/", "images/", "notes/"} {
+	for _, root := range []string{"studies/", "preferences/", "biblemate/", "bibles/", "export/", "images/", "notes/"} {
 		if strings.HasPrefix(lower, root) && strings.HasSuffix(lower, ".md") {
 			return true
 		}

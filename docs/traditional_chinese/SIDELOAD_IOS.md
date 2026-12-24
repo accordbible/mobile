@@ -77,7 +77,7 @@ iOS 應用程式採沙盒隔離，會讀取各自容器內的 `Documents/accordb
 3. 將檔案放入對應子資料夾：
    - `accordbible/data/` *（主要聖經、註釋書、原文字典、語音等）*
    - `accordbible/data_custom/` *（自訂 `.bible`、`.clause`、`.book`、`tagged_translations.sqlite` 等）*
-   - `accordbible/notes/` *（Markdown 筆記）*
+   - `accordbible/agentic-workspace/notes/` *（Markdown 筆記）*
 4. 重新啟動 App（或在設定中點擊**重新掃描**）即可載入新增檔案；或於首次啟動時使用內建的 **Library Setup** 下載預設資料庫。
 
 ---
