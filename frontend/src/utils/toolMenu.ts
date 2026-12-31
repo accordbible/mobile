@@ -7,14 +7,14 @@ export const toolOptions = [
   'Xrefs', 'Treasury', 'Commentary', 'Morphology', 'CompareChapter',
   'VerseComparison', 'Timelines', 'Chronology', 'Audio', 'Podcast',
   'ReadingPlan', 'Books', 'BookNote', 'ChapterNote', 'VerseNote', 'Notepad', 'StudyHub', 'MultiTool',
-  'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
-  'Characters', 'Maps', 'Journey', 'Locations', 'Dictionaries',
-  'Encyclopedias', 'Lexicons', 'Agents',
+  'Verses', 'Harmony', 'Parallels', 'Promises', 'BibleLists', 'Relationships',
+  'Infographics', 'Atlas', 'Maps', 'Journey',
+  'Encyclopedias', 'Lexicons', 'Chat', 'Agents',
 ]
 
 export const searchToolIds = [
-  'Verses', 'Parallels', 'Promises', 'Topics', 'Relationships',
-  'Characters', 'Maps', 'Journey', 'Locations', 'Dictionaries',
+  'Verses', 'Harmony', 'Parallels', 'Promises', 'BibleLists', 'Relationships',
+  'Infographics', 'Atlas', 'Maps', 'Journey',
   'Encyclopedias', 'Lexicons',
 ]
 
@@ -22,7 +22,7 @@ export function isSearchTool(id: string) {
   return (searchToolIds as readonly string[]).includes(id)
 }
 
-export const studyToolIds = toolOptions.filter((id) => !isSearchTool(id) && id !== 'Agents')
+export const studyToolIds = toolOptions.filter((id) => !isSearchTool(id) && id !== 'Agents' && id !== 'Chat')
 
 // A pane cannot contain the workspace that holds the panes.
 export const paneToolOptions = toolOptions.filter((id) => id !== 'MultiTool')
@@ -79,16 +79,20 @@ export const toolLabel: Record<string, string> = {
   Topics: 'Topics',
   Characters: 'Characters',
   Locations: 'Locations',
+  Infographics: 'Infographics',
+  Atlas: 'Atlas',
   Maps: 'Maps',
   Journey: 'Journey',
   Names: 'Names',
   Relationships: 'Relationships',
   Promises: 'Promises',
+  BibleLists: 'Bible Lists',
   Parallels: 'Parallels',
-  Agents: 'AccordBible Agents',
+  Harmony: 'Harmony',
+  Chat: 'Chat',
+  Agents: 'Agents',
 }
 
-// Compact single-word labels for the mobile bottom navigation bar.
 export const toolShortLabel: Record<string, string> = {
   BookIndex: 'BookIdx',
   ChapterIndex: 'ChapIdx',
@@ -114,12 +118,16 @@ export const toolShortLabel: Record<string, string> = {
   StudyHub: 'Study Hub',
   MultiTool: 'MultiTool',
   Verses: 'Verses',
+  Harmony: 'Harmony',
   Parallels: 'Parallels',
   Promises: 'Promises',
+  BibleLists: 'Bible Lists',
   Topics: 'Topics',
   Relationships: 'Relations',
   Characters: 'People',
   Names: 'Names',
+  Infographics: 'Infographics',
+  Atlas: 'Atlas',
   Maps: 'Maps',
   Journey: 'Journey',
   Locations: 'Places',
@@ -154,12 +162,16 @@ export const toolIcon: Record<string, string> = {
   StudyHub: 'workspaces',
   MultiTool: 'dashboard',
   Verses: 'search',
+  Harmony: 'view_column',
   Parallels: 'compare_arrows',
   Promises: 'verified',
+  BibleLists: 'fact_check',
   Topics: 'topic',
   Relationships: 'hub',
   Characters: 'person',
   Names: 'badge',
+  Infographics: 'auto_awesome_mosaic',
+  Atlas: 'public',
   Maps: 'map',
   Journey: 'route',
   Locations: 'place',
@@ -167,6 +179,7 @@ export const toolIcon: Record<string, string> = {
   Encyclopedias: 'school',
   Lexicons: 'translate',
   Agents: 'smart_toy',
+  Chat: 'chat',
 }
 
 export function favoriteToolTabTitle(id: string) {

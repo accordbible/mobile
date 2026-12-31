@@ -108,12 +108,20 @@
               <WordStudyTool v-else-if="pane.tool === 'WordStudy'" :tab="pane.view" />
               <VerseSearchView v-else-if="pane.tool === 'Verses' || pane.tool === 'VerseComparison'" :tab="pane.view" />
               <ReadingPlanTool v-else-if="pane.tool === 'ReadingPlan'" :tab="pane.view" />
+              <InfographicsTool v-else-if="pane.tool === 'Infographics'" :tab="pane.view" />
+              <AtlasTool v-else-if="pane.tool === 'Atlas'" :tab="pane.view" />
               <MapTool v-else-if="pane.tool === 'Maps'" :tab="pane.view" />
               <JourneyTool v-else-if="pane.tool === 'Journey'" :tab="pane.view" />
               <FamilyTool v-else-if="pane.tool === 'Relationships'" :tab="pane.view" />
+              <HarmonyTool v-else-if="pane.tool === 'Harmony'" :tab="pane.view" />
               <CollectionTool v-else-if="pane.tool === 'Promises' || pane.tool === 'Parallels'" :tab="pane.view" />
+              <BibleListsTool v-else-if="pane.tool === 'BibleLists'" :tab="pane.view" />
+              <EncyclopediaTool v-else-if="['Encyclopedias', 'Encyclopedia', 'Topics', 'Characters', 'Locations', 'Dictionaries'].includes(pane.tool)" :tab="pane.view" />
               <NamesTool v-else-if="pane.tool === 'Names'" :tab="pane.view" />
+              <DirectChatView v-else-if="pane.tool === 'Chat'" :tab="pane.view" />
               <AiChatView v-else-if="pane.tool === 'Agents'" :tab="pane.view" />
+              <ChronologyTool v-else-if="pane.tool === 'Chronology'" :tab="pane.view" />
+              <TimelinesTool v-else-if="pane.tool === 'Timelines'" :tab="pane.view" />
               <ReferenceToolsView v-else-if="referenceTools.has(pane.tool)" :tab="pane.view" />
               <ReferenceSearchView v-else-if="searchTools.has(pane.tool)" :tab="pane.view" />
             </div>
@@ -137,18 +145,26 @@ import { defineAsyncComponent } from 'vue'
 const MorphologyTool = defineAsyncComponent(() => import('./MorphologyTool.vue'))
 const CompareChapterTool = defineAsyncComponent(() => import('./CompareChapterTool.vue'))
 const ScopeIndexTool = defineAsyncComponent(() => import('./ScopeIndexTool.vue'))
+const ChronologyTool = defineAsyncComponent(() => import('./ChronologyTool.vue'))
+const TimelinesTool = defineAsyncComponent(() => import('./TimelinesTool.vue'))
 const ReferenceToolsView = defineAsyncComponent(() => import('./ReferenceToolsView.vue'))
 const ReferenceSearchView = defineAsyncComponent(() => import('../search/ReferenceSearchView.vue'))
 const NotesTool = defineAsyncComponent(() => import('./NotesTool.vue'))
 const StudyHubTool = defineAsyncComponent(() => import('./StudyHubTool.vue'))
 const WordStudyTool = defineAsyncComponent(() => import('./WordStudyTool.vue'))
 const ReadingPlanTool = defineAsyncComponent(() => import('./ReadingPlanTool.vue'))
+const InfographicsTool = defineAsyncComponent(() => import('./InfographicsTool.vue'))
+const AtlasTool = defineAsyncComponent(() => import('./AtlasTool.vue'))
 const MapTool = defineAsyncComponent(() => import('./MapTool.vue'))
 const JourneyTool = defineAsyncComponent(() => import('./JourneyTool.vue'))
 const FamilyTool = defineAsyncComponent(() => import('./FamilyTool.vue'))
+const HarmonyTool = defineAsyncComponent(() => import('./HarmonyTool.vue'))
 const CollectionTool = defineAsyncComponent(() => import('./CollectionTool.vue'))
+const BibleListsTool = defineAsyncComponent(() => import('./BibleListsTool.vue'))
+const EncyclopediaTool = defineAsyncComponent(() => import('./EncyclopediaTool.vue'))
 const NamesTool = defineAsyncComponent(() => import('./NamesTool.vue'))
 const AiChatView = defineAsyncComponent(() => import('../ai/AiChatView.vue'))
+const DirectChatView = defineAsyncComponent(() => import('../ai/DirectChatView.vue'))
 
 interface Pane {
   id: string
@@ -172,7 +188,7 @@ const toolChoices = computed(() => paneToolOptions.map((id) => ({ label: store.t
 function presetLabel(name: string) {
   return store.t(name)
 }
-const referenceTools = new Set(['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'])
+const referenceTools = new Set(['Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'])
 const searchTools = new Set(['Lexicons', 'Dictionaries', 'Encyclopedias', 'Topics', 'Characters', 'Locations'])
 const followsBible = new Set([
   'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'Summary', 'Indexes', 'Notes', 'BookNote', 'ChapterNote', 'VerseNote', 'Notepad',
@@ -234,10 +250,10 @@ const presets: Record<string, Layout> = {
   'Chapter Study': { cols: 2, panels: ['Commentary', 'Treasury', 'Summary', 'ChapterIndex'] },
   'Verse Deep Dive': { cols: 3, panels: ['Xrefs', 'Morphology', 'Indexes'] },
   'Passage Overview': { cols: 2, panels: ['Xrefs', 'Indexes', 'Commentary', 'VerseNote'] },
-  'Word & Topic Study': { cols: 3, panels: ['Lexicons', 'Dictionaries', 'Verses'] },
+  'Word & Topic Study': { cols: 3, panels: ['Lexicons', 'Encyclopedias', 'Verses'] },
   'Study & Notes': { cols: 2, panels: ['Commentary', 'Notepad'] },
   'Word Study': { cols: 2, panels: ['Morphology', 'VerseNote'] },
-  'Topic Study': { cols: 2, panels: ['Topics', 'Notepad'] },
+  'Topic Study': { cols: 2, panels: ['Encyclopedias', 'Notepad'] },
 }
 
 function toPanes(raw: unknown): Pane[] {

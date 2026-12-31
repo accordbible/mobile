@@ -133,6 +133,8 @@ type UserSettings struct {
 	PrimaryColor               string            `json:"primary_color"`
 	SecondaryColor             string            `json:"secondary_color"`
 	NegativeColor              string            `json:"negative_color"`
+	WojColor                   string            `json:"woj_color"`
+	WojColorDark               string            `json:"woj_color_dark"`
 	HighlightLabels            map[string]string `json:"highlight_labels,omitempty"`
 	Avatar                     string            `json:"avatar"`
 	CustomToken                string            `json:"custom_token"`
@@ -177,8 +179,12 @@ type UserSettings struct {
 	ApiKey                     string            `json:"api_key"`
 	RemoteAgentURL             string            `json:"remote_agent_url"`
 	RemoteAgentToken           string            `json:"remote_agent_token"`
-	RemoteAgentWorkspace       string            `json:"remote_agent_workspace"`
-	UiLanguage                 string            `json:"ui_language"`
+	RemoteAgentWorkspace       string                        `json:"remote_agent_workspace"`
+	ChatProvider               string                        `json:"chat_provider"`
+	ChatSystemPrompt           string                        `json:"chat_system_prompt"`
+	ChatIncludePassage         string                        `json:"chat_include_passage"`
+	ChatProviders              map[string]ChatProviderConfig `json:"chat_providers"`
+	UiLanguage                 string                        `json:"ui_language"`
 	DarkMode                   bool              `json:"dark_mode"`
 	HoverTooltip               bool              `json:"hover_tooltip"`
 	LxxPairMinConf             int               `json:"lxx_pair_min_conf"`
@@ -238,6 +244,31 @@ type UserSettings struct {
 	TabsState                  map[string]any    `json:"tabs_state"`
 }
 
+type ChatProviderConfig struct {
+	Endpoint   string `json:"endpoint,omitempty"`
+	APIKey     string `json:"api_key,omitempty"`
+	Model      string `json:"model,omitempty"`
+	Deployment string `json:"deployment,omitempty"`
+	APIVersion string `json:"api_version,omitempty"`
+}
+
+func DefaultChatProviders() map[string]ChatProviderConfig {
+	return map[string]ChatProviderConfig{
+		"ollama_local":  {Endpoint: "http://localhost:11434", Model: "llama3.2"},
+		"ollama_remote": {Endpoint: "https://ollama.com", Model: ""},
+		"openai":        {Model: "gpt-4o-mini"},
+		"azure":         {APIVersion: "2024-10-21"},
+		"gemini":        {Model: "gemini-2.5-flash"},
+		"anthropic":     {Model: "claude-sonnet-4-20250514"},
+		"xai":           {Model: "grok-3-mini"},
+		"deepseek":      {Model: "deepseek-chat"},
+		"openrouter":    {Model: "openai/gpt-4o-mini"},
+		"groq":          {Model: "llama-3.3-70b-versatile"},
+		"mistral":       {Model: "mistral-large-latest"},
+		"openai_compat": {Endpoint: "", Model: ""},
+	}
+}
+
 func DefaultUserSettings() UserSettings {
 	return UserSettings{
 		FontSize:                100,
@@ -246,20 +277,22 @@ func DefaultUserSettings() UserSettings {
 		PrimaryColor:            "#827e67",
 		SecondaryColor:          "#b8b158",
 		NegativeColor:           "#ff384f",
-		PrimaryBible:            "NET",
-		SecondaryBible:          "KJV",
-		FavoriteCommentary:      "AIC",
+		WojColor:                "#b71c1c",
+		WojColorDark:            "#cbedc7",
+		PrimaryBible:            "ABT",
+		SecondaryBible:          "NET",
+		FavoriteCommentary:      "ABEC",
 		FavoriteCommentaries:    []string{},
 		FavoriteTool:            "Xrefs",
 		FavoriteEncyclopedia:    "ISB",
-		FavoriteLexicon:         "Morphology",
-		HebrewLexicon:           "TBESH",
-		GreekLexicon:            "TBESG",
-		OpbOtTrans1:             "KJV",
+		FavoriteLexicon:         "ABHL",
+		HebrewLexicon:           "ABHL",
+		GreekLexicon:            "ABGL",
+		OpbOtTrans1:             "ABT",
 		OpbOtTrans2:             "NET",
-		OpbNtTrans1:             "KJV",
+		OpbNtTrans1:             "ABT",
 		OpbNtTrans2:             "NET",
-		OdbOtTrans:              "NET",
+		OdbOtTrans:              "ABT",
 		OdbNtTrans:              "NET",
 		ArlxxParTrans1:          "ABT-LXX-L",
 		ArlxxParTrans2:          "ABT-LXX",
@@ -319,6 +352,9 @@ func DefaultUserSettings() UserSettings {
 		CacheBibleSearch:        true,
 		SimpleBibleMenu:         true,
 		DefaultTool:             "Agents",
+		ChatProvider:            "ollama_local",
+		ChatIncludePassage:      "verse",
+		ChatProviders:           DefaultChatProviders(),
 		Shortcuts:               map[string]string{},
 		TabsState:               map[string]any{},
 	}

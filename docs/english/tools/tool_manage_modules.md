@@ -1,39 +1,55 @@
 # Library Setup & Manage Modules
 
-Add, update, or remove offline **Bible translations, commentaries, lexicons, dictionaries, encyclopedias, reference books, and audio modules** anytime via **Manage Modules** (`ManageModulesDialog.vue`) and **Library Setup** (`LibrarySetup.vue`).
+AccordBible keeps startup fast and disk usage flexible through two companion components:
+- **`LibrarySetup.vue`** — The first-launch / startup overlay that checks GitHub manifests, downloads missing core libraries, upgrades changed files, and falls back gracefully when offline.
+- **`ManageModulesDialog.vue`** — The on-demand module manager for installing or deleting **Bibles**, **Commentaries**, and **Reference Books** (both public and optional `Custom` repositories).
 
 ---
 
-## Step-by-Step User Guide
+## User Guide: First Launch & Automatic Sync (`LibrarySetup`)
 
-### 1. Open Manage Modules
-Go to **Settings → Data → Manage Modules** (or tap **More Audio** for Bible recordings).
-
-### 2. Install Additional Modules
-1. Pick a **Category** (Bibles, Commentaries, Lexicons, Books, etc.).
-2. Browse the list of available modules—live availability is fetched from GitHub (`ListInstallableModules`).
-3. Tap **Install** to download and unpack directly into `<baseDir>/data/`. Progress updates live on screen.
-
-### 3. Remove Unused Modules to Save Storage
-1. Switch to installed modules (or toggle **Installed Audio** in Settings).
-2. Tap **Delete** on any module you no longer need. The app reports how much disk space was freed.
-
-### 4. Access Custom / Private Modules (Optional)
-If you have access to private `accordbible/data_custom` repositories:
-1. Generate a read-only **GitHub Fine-grained PAT** (`Contents: Read-only`).
-2. Paste it into **Settings → Data → Developer Data Token**.
-3. Once the green check badge appears, private modules and custom audio appear automatically in **Manage Modules** and **More Audio**. See [Data, RPC & HTTP API Reference](../development/data_and_api.md#4-dynamic-audio-catalogs--custom-data-gointernalinstall).
-
-### 5. Manual Files & Rescan
-If you copy module files directly (debug Android `Documents/accordbible` or iOS **Files** app), tap **Settings → Rescan Data** so AccordBible immediately detects them.
+1. When AccordBible starts, the **AccordBible data** dialog checks these phases automatically:
+   - Core Bible data (`bibles`, `commentaries`, `books`, indexes)
+   - Podcast playlists (`podcast`)
+   - Default Bible audio (`audio`)
+   - Agent workspace (`workspace`)
+   - Optional private custom data (`custom_data`, when a verified Developer Data Token is configured)
+2. A live progress bar displays current file name, bytes downloaded, and item count (`index / total`).
+3. **Offline Behavior**:
+   - If libraries are already installed and GitHub cannot be reached, AccordBible shows *"Could not check for updates. The data already on this computer will be used."* — click **Continue** to study offline immediately.
+   - If data is missing and you are offline, connect to the internet and click **Retry**.
 
 ---
 
-## Developer Guide
+## User Guide: Managing Modules On Demand (`Manage Modules`)
 
-| Aspect | Implementation |
-| :--- | :--- |
-| **Components** | [ManageModulesDialog.vue](../../../frontend/src/components/common/ManageModulesDialog.vue) (193 lines), [LibraryDialog.vue](../../../frontend/src/components/common/LibraryDialog.vue), [LibrarySetup.vue](../../../frontend/src/components/common/LibrarySetup.vue) |
-| **Backend Package** | `go/internal/install/` (`setup.go`, `modules.go`, `custom.go`, `github.go`, `extract.go`, `manifest.go`, `disk_unix.go`, `disk_windows.go`) |
-| **RPC Methods** | `PrepareLibrary()`, `ListInstallableModules(category, refresh)`, `InstallDataModule(category, name, custom)`, `DeleteDataModule(category, name, custom)`, `VerifyDeveloperDataToken(token)`, `RescanResources()` |
-| **Safety Checks** | Pre-download free disk space checks, SHA-tracked `.manifest.json` incremental sync, and Authorization header stripping on cross-host redirects. |
+1. Open **Manage Modules** from **Settings** (or the Left Drawer).
+2. Switch between **Bibles**, **Commentaries**, and **Books**.
+3. Use the **Filter modules...** input to search by name, or toggle **Installed** to view only modules currently on disk.
+4. Click the **Refresh** icon (`refresh`) in the top-right corner to pull the latest module catalog from GitHub.
+5. **Module Badges**:
+   - **`Core`**: Essential bundled module (cannot be deleted so the app always stays functional).
+   - **`Installed`**: Optional module currently downloaded (shows a **Delete** button).
+   - **`Custom`**: Private module from `accordbible/data_custom` (visible when a verified Developer Data Token is configured).
+6. **Install / Delete**:
+   - Click **Install** (`download`) to download and unpack a module directly into `~/accordbible/data/` (or `data_custom/`).
+   - Click **Delete** (`delete`) on any non-Core installed module to confirm removal and free disk space.
+
+---
+
+## Developer Reference
+
+### Key Files
+- `frontend/src/components/common/LibrarySetup.vue` — Stateless progress modal driven by `running`, `progress`, and `report` props (`@retry`, `@dismiss`)
+- `frontend/src/components/common/ManageModulesDialog.vue` — Interactive catalog dialog with category tabs, installed filter, search, install/delete busy states
+- `internal/install/` — Manifest fetching, SHA incremental tracking, space checks, zip unpacking, split-zip local path mapping (`archiveLocalPath()`, e.g. `atlas/atlas_en` → `atlas/en`, `infographics/infographics_tc` → `infographics/tc` so split archives are never re-downloaded after installation), public `audio_catalog.json`, and private `custom_catalog.json`.
+  - **Core starter Bibles**: `ABT.bible`, `NET.bible`, `KJV.bible`
+  - **Core starter Commentaries**: `cABEC.commentary`, `cABSC.commentary`, `cAIC.commentary`
+
+### RPC Methods (`callGo<T>(...)`)
+- `ListInstallableModules('', refresh)` → returns `ModuleInfo[]` (`{ category, name, targetRel, zipRel, sizeBytes, installed, core?, custom? }`)
+- `InstallDataModule(category, name, isCustom)` → downloads and extracts the module
+- `DeleteDataModule(category, name, isCustom)` → removes module files and returns freed byte count (`number`)
+
+### Notes for Contributors
+- On **AccordBible Web**, `PrepareLibrary`, `InstallDataModule`, `UninstallDataModule`, and `DeleteDataModule` are server-managed and return HTTP `403` to public visitors (`serverManagedMethods` in `web_server.go`).

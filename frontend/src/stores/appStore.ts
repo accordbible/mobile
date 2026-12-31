@@ -87,12 +87,14 @@ const defaultTabKey: Record<string, string> = {
   Names: 'Names',
   Relationships: 'Relationships',
   Promises: 'Promises',
+  BibleLists: 'Bible Lists',
   Parallels: 'Parallels',
   API: 'API Query Console',
   Study: 'Introduction',
   Parousia: 'Parousia',
   WordStudy: 'Word Study',
-  Agents: 'AccordBible Agents',
+  Chat: 'Chat',
+  Agents: 'Agents',
 }
 
 function highestTabNumber(tabs: { id: string }[], prefix: string) {
@@ -183,6 +185,7 @@ export const useAppStore = defineStore('app', {
     tabCounter1: 3,
     tabCounter2: 3,
     agentInbox: null as null | { n: number; quotes: AgentQuote[]; prompt: string },
+    chatInbox: null as null | { n: number; quotes: AgentQuote[]; prompt: string },
     noteRevision: 0,
     navBack: [] as NavSpot[],
     navForward: [] as NavSpot[],
@@ -198,7 +201,7 @@ export const useAppStore = defineStore('app', {
     },
     currentBible(state): string {
       const t = state.area1Tabs.find((x) => x.id === state.activeArea1Tab)
-      return t?.bible || state.settings.primary_bible || 'NET'
+      return t?.bible || state.settings.primary_bible || 'ABT'
     },
     currentBCV(state): { b: number; c: number; v: number } {
       const t = state.area1Tabs.find((x) => x.id === state.activeArea1Tab)
@@ -266,7 +269,7 @@ export const useAppStore = defineStore('app', {
       if (savedTabs1.length > 0) {
         this.area1Tabs = savedTabs1
       } else {
-        const pb = settings.primary_bible || 'NET'
+        const pb = settings.primary_bible || 'ABT'
         this.area1Tabs = [
           { id: 'tab1_1', label: `${pb} Gen 1`, title: 'Bible', bible: pb, b: 1, c: 1, v: 1 },
         ]
@@ -274,8 +277,14 @@ export const useAppStore = defineStore('app', {
       this.tabCounter1 = assignUniqueTabIds(this.area1Tabs, 'tab1_')
       this.activeArea1Tab = savedActiveTab(this.area1Tabs, settings.tabs_state?.active1)
       if (savedTabs2.length > 0) {
-        const legacy = new Set(['Chat', 'Partner', 'Agent', 'Workspace'])
-        this.area2Tabs = savedTabs2.map((t) => (legacy.has(t.title) ? { ...t, title: 'Agents', label: 'AccordBible Agents' } : t))
+        const legacy = new Set(['Partner', 'Agent', 'Workspace'])
+        this.area2Tabs = savedTabs2.map((t) => {
+          if (legacy.has(t.title)) return { ...t, title: 'Agents', label: this.t('Agents') }
+          if (t.title === 'Agents' && (!t.label || t.label === 'AccordBible Agents')) {
+            return { ...t, label: this.t('Agents') }
+          }
+          return t
+        })
       } else {
         this.area2Tabs = [
           { id: 'tab2_1', label: 'Commentary', title: 'Commentary', b: 1, c: 1, v: 1 },
@@ -542,6 +551,8 @@ export const useAppStore = defineStore('app', {
       setCssVar('primary', this.settings.primary_color || '#827e67')
       setCssVar('secondary', this.settings.secondary_color || '#b8b158')
       setCssVar('negative', this.settings.negative_color || '#ff384f')
+      document.documentElement.style.setProperty('--bm-woj-color', String(this.settings.woj_color || '').trim() || '#b71c1c')
+      document.documentElement.style.setProperty('--bm-woj-color-dark', String(this.settings.woj_color_dark || '').trim() || '#cbedc7')
       const size = Math.min(200, Math.max(50, Number(this.settings.font_size) || 100))
       document.documentElement.style.fontSize = `${size}%`
       const lh = Math.min(2.4, Math.max(1.2, Number(this.settings.line_height) || 1.6))
@@ -582,7 +593,7 @@ export const useAppStore = defineStore('app', {
 
     setWindowFullscreen(on: boolean) {
       this.windowFullscreen = !!on
-      void callGo('SetFullscreen', this.windowFullscreen).catch(() => {})
+      void callGo('SetFullscreen', this.windowFullscreen).catch(() => { })
     },
 
     swapLayout() {
@@ -678,10 +689,10 @@ export const useAppStore = defineStore('app', {
       }
       const other = this.area2Tabs.find((t) => t.id === (inArea2 ? fromTabId : this.activeArea2Tab))
       const version = this.bibleForPassage(inArea2
-        ? other?.bible || this.settings.secondary_bible || 'KJV'
+        ? other?.bible || this.settings.secondary_bible || 'NET'
         : other && readers.includes(other.title) && other.bible
           ? other.bible
-          : this.settings.secondary_bible || 'KJV', b)
+          : this.settings.secondary_bible || 'NET', b)
       const title = readers.includes(version) && version !== 'Bible' ? version : 'Bible'
       this.openInArea2(title, {
         bible: version,
@@ -705,7 +716,7 @@ export const useAppStore = defineStore('app', {
     },
 
     openInArea1(bible: string, b: number, c: number, v = 1, newTab = false, syncTools = true, reveal = true) {
-      bible = renameBible(bibleCode(bible) || this.settings.primary_bible || 'NET')
+      bible = renameBible(bibleCode(bible) || this.settings.primary_bible || 'ABT')
       this.rememberArea1(bible, b, c, v, newTab)
       const title = originalBibleOrder.includes(bible) ? bible : 'Bible'
       const label = `${bible} ${this.bookName(b)} ${c}`
@@ -724,7 +735,7 @@ export const useAppStore = defineStore('app', {
         const t2Idx = this.area2Tabs.findIndex((t) => t.id === this.activeArea2Tab)
         if (t2Idx >= 0) {
           const t2 = this.area2Tabs[t2Idx]
-          const syncable = ['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin', 'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'CompareChapter', 'MultiTool', 'Indexes', 'BookIndex', 'ChapterIndex', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Notes']
+          const syncable = ['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin', 'Commentary', 'Morphology', 'Xrefs', 'Treasury', 'CompareChapter', 'MultiTool', 'Indexes', 'BookIndex', 'ChapterIndex', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Notes', 'Timelines', 'Chronology']
           if (syncable.includes(t2.title)) {
             const readers = ['Bible', 'AHGB', 'AHGB-Int', 'AHGB-Par', 'AHGB-Dis', 'AHGB-Lin']
             let nc = c
@@ -788,7 +799,7 @@ export const useAppStore = defineStore('app', {
     windowBible() {
       return activeTranslation(
         this.currentBible,
-        this.settings.primary_bible || 'NET',
+        this.settings.primary_bible || 'ABT',
         this.resources.bibles || [],
       )
     },
@@ -803,7 +814,7 @@ export const useAppStore = defineStore('app', {
     ensureDefaultTabs() {
       const before = this.area1Tabs.length + this.area2Tabs.length
       if (this.area1Tabs.length === 0) {
-        const pb = this.settings.primary_bible || 'NET'
+        const pb = this.settings.primary_bible || 'ABT'
         this.area1Tabs.push({ id: this.nextTabId(1), label: `${pb} Gen 1`, title: 'Bible', bible: pb, b: 1, c: 1, v: 1 })
       }
       if (this.area2Tabs.length === 0) {
@@ -874,7 +885,7 @@ export const useAppStore = defineStore('app', {
         quotes: payload?.quotes || [],
         prompt: payload?.prompt || '',
       }
-      const label = this.t('AccordBible Agents')
+      const label = this.t('Agents')
       const existing = this.area2Tabs.find((t) => t.title === 'Agents')
       if (existing) {
         if (!this.navSilent && this.activeArea2Tab !== existing.id) {
@@ -887,6 +898,28 @@ export const useAppStore = defineStore('app', {
         return
       }
       this.openInArea2('Agents', { label, query: '' }, true)
+    },
+
+    focusChat(payload?: { quotes?: AgentQuote[]; prompt?: string }) {
+      if (this.settings.layout === 1) this.settings.layout = 2
+      this.chatInbox = {
+        n: Date.now(),
+        quotes: payload?.quotes || [],
+        prompt: payload?.prompt || '',
+      }
+      const label = this.t('Chat')
+      const existing = this.area2Tabs.find((t) => t.title === 'Chat')
+      if (existing) {
+        if (!this.navSilent && this.activeArea2Tab !== existing.id) {
+          const spot = this.captureNav(2)
+          if (spot) this.pushNav(spot)
+        }
+        existing.label = label
+        this.activeArea2Tab = existing.id
+        this.saveSettings()
+        return
+      }
+      this.openInArea2('Chat', { label, query: '' }, true)
     },
 
     readerTitle(bible: string) {
@@ -1086,7 +1119,7 @@ export const useAppStore = defineStore('app', {
 
     recordHistory(b: number, c: number, v: number, bible: string) {
       if (!this.settings.reading_history) this.settings.reading_history = []
-      bible = bibleCode(bible) || this.settings.primary_bible || 'NET'
+      bible = bibleCode(bible) || this.settings.primary_bible || 'ABT'
       const label = `${bible} ${this.bookName(b)} ${c}:${v}`
       this.settings.reading_history = [
         { b, c, v, bible, label, ts: Date.now() },

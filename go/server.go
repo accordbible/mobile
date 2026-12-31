@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/accordbible/mobile/go/internal/db"
 
@@ -18,6 +19,7 @@ import (
 )
 
 type Server struct {
+	mu      sync.Mutex
 	App     *App
 	BaseURL string
 	ln      net.Listener
@@ -60,12 +62,63 @@ func StartServer(baseDir string, addr string) (*Server, error) {
 }
 
 func (s *Server) Stop() {
-	if s.srv != nil {
-		_ = s.srv.Close()
+	s.mu.Lock()
+	srv := s.srv
+	s.srv = nil
+	s.ln = nil
+	s.mu.Unlock()
+	if srv != nil {
+		_ = srv.Close()
 	}
 	if s.App != nil {
 		s.App.Shutdown(context.Background())
 	}
+}
+
+// IsAlive checks whether the embedded loopback TCP listener still accepts connections.
+// On iOS/iPadOS, suspending the app in the background can cause the OS to reclaim
+// listening sockets while the process stays resident in memory.
+func (s *Server) IsAlive() bool {
+	s.mu.Lock()
+	ln := s.ln
+	s.mu.Unlock()
+	if ln == nil {
+		return false
+	}
+	conn, err := net.DialTimeout("tcp", ln.Addr().String(), 150*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
+}
+
+// RestartListener binds a fresh loopback TCP listener on the existing App instance
+// (preserving SQLite pools, caches, and event subscribers) and returns the new BaseURL.
+func (s *Server) RestartListener() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.srv != nil {
+		_ = s.srv.Close()
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", err
+	}
+	baseURL := fmt.Sprintf("http://%s", ln.Addr().String())
+	s.ln = ln
+	s.BaseURL = baseURL
+	if s.App != nil {
+		s.App.SetMediaBaseURL(baseURL)
+	}
+	srv := &http.Server{
+		Handler: s.routes(),
+	}
+	s.srv = srv
+	go func() {
+		_ = srv.Serve(ln)
+	}()
+	return baseURL, nil
 }
 
 func withCORS(next http.Handler) http.Handler {
@@ -341,10 +394,37 @@ func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, p string) bo
 		}
 	case strings.HasPrefix(p, "/timelines/"):
 		rel := strings.TrimPrefix(p, "/timelines/")
-		fp := filepath.Join(app.cfg.DataDir, "books", "Timelines", filepath.FromSlash(rel))
-		if _, err := os.Stat(fp); err == nil {
-			http.ServeFile(w, r, fp)
-			return true
+		if rel != "" && !strings.Contains(rel, "..") {
+			var fp string
+			if strings.HasPrefix(rel, "books/") {
+				fp = filepath.Join(app.cfg.DataDir, "timelines", filepath.FromSlash(rel))
+			} else {
+				fp = filepath.Join(app.cfg.DataDir, "books", "Timelines", filepath.FromSlash(rel))
+			}
+			if _, err := os.Stat(fp); err == nil {
+				http.ServeFile(w, r, fp)
+				return true
+			}
+		}
+	case strings.HasPrefix(p, "/infographics/"):
+		rel := strings.TrimPrefix(p, "/infographics/")
+		if rel != "" && !strings.Contains(rel, "..") {
+			fp := filepath.Join(app.cfg.DataDir, "infographics", filepath.FromSlash(rel))
+			if _, err := os.Stat(fp); err == nil {
+				w.Header().Set("Cache-Control", "public, max-age=86400")
+				http.ServeFile(w, r, fp)
+				return true
+			}
+		}
+	case strings.HasPrefix(p, "/atlas/"):
+		rel := strings.TrimPrefix(p, "/atlas/")
+		if rel != "" && !strings.Contains(rel, "..") {
+			fp := filepath.Join(app.cfg.DataDir, "atlas", filepath.FromSlash(rel))
+			if _, err := os.Stat(fp); err == nil {
+				w.Header().Set("Cache-Control", "public, max-age=86400")
+				http.ServeFile(w, r, fp)
+				return true
+			}
 		}
 	case strings.HasPrefix(p, "/bookmedia/"):
 		rel := strings.TrimPrefix(p, "/bookmedia/")

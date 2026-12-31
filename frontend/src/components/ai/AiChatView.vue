@@ -873,8 +873,11 @@ async function fetchActiveVerseQuote(): Promise<{ label: string; text: string }>
   const ref = `${bible} ${store.bookName(bcv.b, true)} ${bcv.c}:${bcv.v}`
   let text = ''
   try {
-    const rows = await callGo<{ v: number; text: string }[]>('GetBibleChapterVerses', bible, bcv.b, bcv.c)
-    text = plainHTML((rows || []).find((r) => r.v === bcv.v)?.text || '')
+    text = (await callGo<string>('GetBibleVersePlain', bible, bcv.b, bcv.c, bcv.v)) || ''
+    if (!text.trim()) {
+      const rows = await callGo<{ v: number; text: string }[]>('GetBibleChapterVerses', bible, bcv.b, bcv.c)
+      text = plainHTML((rows || []).find((r) => r.v === bcv.v)?.text || '')
+    }
   } catch {
     text = ''
   }

@@ -34,10 +34,56 @@ declare global {
 
 let resolvedBaseURL = ''
 let initPromise: Promise<string> | null = null
+let recoverPromise: Promise<string> | null = null
 let ws: WebSocket | null = null
 let wsReconnectTimer: any = null
 const eventListeners = new Map<string, Set<(...data: any[]) => void>>()
+const baseUrlListeners = new Set<(url: string) => void>()
 let builtInHandlersRegistered = false
+
+export function onApiBaseUrlChange(cb: (url: string) => void): () => void {
+  baseUrlListeners.add(cb)
+  return () => {
+    baseUrlListeners.delete(cb)
+  }
+}
+
+function setResolvedBaseURL(next: string) {
+  const clean = next.replace(/\/+$/, '')
+  if (!clean || clean === resolvedBaseURL) return false
+  resolvedBaseURL = clean
+  for (const cb of baseUrlListeners) {
+    try {
+      cb(clean)
+    } catch {
+      // ignore listener errors
+    }
+  }
+  return true
+}
+
+export async function ensureMobileBridgeAlive(): Promise<string> {
+  if (isWailsAvailable()) return ''
+  if (!Capacitor.isNativePlatform()) return initMobileBridge()
+  if (recoverPromise) return recoverPromise
+  recoverPromise = (async () => {
+    try {
+      const res = await AccordBibleCore.startServer()
+      if (res?.url) {
+        const changed = setResolvedBaseURL(res.url)
+        if (changed || !ws || ws.readyState === WebSocket.CLOSED) {
+          connectEventSocket()
+        }
+      }
+    } catch (err) {
+      console.warn('AccordBibleCore.startServer recovery failed', err)
+    } finally {
+      recoverPromise = null
+    }
+    return getApiBaseUrl()
+  })()
+  return recoverPromise
+}
 
 function isWailsAvailable(): boolean {
   return Boolean(window.go?.main?.App)
@@ -192,20 +238,36 @@ export async function callGo<T = any>(method: string, ...args: any[]): Promise<T
     return await fn(...args)
   }
 
+  const invoke = async (base: string): Promise<T> => {
+    const resp = await fetch(`${base}/rpc/${encodeURIComponent(method)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ args }),
+    })
+    if (!resp.ok) {
+      throw new Error(`RPC ${method} failed (${resp.status})`)
+    }
+    const data = (await resp.json()) as { result?: T; error?: string }
+    if (data.error) {
+      throw new Error(data.error)
+    }
+    return data.result as T
+  }
+
   const base = await initMobileBridge()
-  const resp = await fetch(`${base}/rpc/${encodeURIComponent(method)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ args }),
-  })
-  if (!resp.ok) {
-    throw new Error(`RPC ${method} failed (${resp.status})`)
+  try {
+    return await invoke(base)
+  } catch (err) {
+    // On iOS/iPadOS, backgrounding can reclaim the embedded Go loopback socket.
+    // Re-ensure the server listener and retry the RPC once transparently.
+    if (Capacitor.isNativePlatform() && err instanceof TypeError) {
+      const nextBase = await ensureMobileBridgeAlive()
+      if (nextBase) {
+        return await invoke(nextBase)
+      }
+    }
+    throw err
   }
-  const data = (await resp.json()) as { result?: T; error?: string }
-  if (data.error) {
-    throw new Error(data.error)
-  }
-  return data.result as T
 }
 
 export function onGoEvent(eventName: string, cb: (...data: any[]) => void): () => void {

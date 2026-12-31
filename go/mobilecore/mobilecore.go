@@ -20,7 +20,14 @@ func StartServer(baseDir string) (string, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	if server != nil {
-		return server.BaseURL, nil
+		if server.IsAlive() {
+			return server.BaseURL, nil
+		}
+		if url, err := server.RestartListener(); err == nil {
+			return url, nil
+		}
+		server.Stop()
+		server = nil
 	}
 	// Android/iOS sandboxes do not set TMPDIR, causing os.TempDir() to fall back
 	// to /tmp or /data/local/tmp which are not writable by Play Store apps.

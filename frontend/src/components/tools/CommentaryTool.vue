@@ -46,6 +46,12 @@
       <q-btn color="primary" dense icon="search" @click="load(true)">
         <q-tooltip>{{ store.t('Search') }}</q-tooltip>
       </q-btn>
+      <q-btn flat dense round size="sm" icon="chat" color="primary" :disable="!html" @click="quoteCommentaryInChat">
+        <q-tooltip>{{ store.t('Ask Chat') }}</q-tooltip>
+      </q-btn>
+      <q-btn flat dense round size="sm" icon="smart_toy" color="secondary" :disable="!html" @click="quoteCommentaryInAgents">
+        <q-tooltip>{{ store.t('Quote in Agents') }}</q-tooltip>
+      </q-btn>
       <q-btn flat dense round icon="download" size="sm">
         <q-tooltip>{{ store.t('Export Commentary') }}</q-tooltip>
         <q-menu>
@@ -148,7 +154,7 @@ const readerScroll = ref<{ setScrollPosition?: (axis: 'vertical' | 'horizontal',
 function scrollStudyTop() {
   void nextTick(() => readerScroll.value?.setScrollPosition?.('vertical', 0, 0))
 }
-const aiModules = new Set(['AIC', 'AICTC', 'AICSC'])
+const aiModules = new Set(['AIC', 'AICTC', 'AICSC', 'ABSC', 'ABSC-TC', 'ABSC-SC', 'ABEC', 'ABEC-TC', 'ABEC-SC'])
 
 function commentaryName(code: string) {
   const fromLibrary = store.resources.commentary_names?.[code]
@@ -168,9 +174,11 @@ function defaultModule() {
   const fav = store.settings.favorite_commentary
   if (fav && list.includes(fav)) return fav
   const lang = store.settings.ui_language
+  const abec = lang === 'tc' && list.includes('ABEC-TC') ? 'ABEC-TC' : lang === 'sc' && list.includes('ABEC-SC') ? 'ABEC-SC' : 'ABEC'
+  if (list.includes(abec)) return abec
   const ai = lang === 'tc' ? 'AICTC' : lang === 'sc' ? 'AICSC' : 'AIC'
   if (list.includes(ai)) return ai
-  return list[0] || 'AIC'
+  return list[0] || 'ABEC'
 }
 
 function filterComm(val: string, update: (fn: () => void) => void) {
@@ -202,9 +210,11 @@ function applyQuery(raw: string) {
 const quickMods = computed(() => {
   const installed = new Set(store.resources.commentaries || [])
   const lang = store.settings.ui_language
+  const abec = lang === 'tc' && installed.has('ABEC-TC') ? 'ABEC-TC' : lang === 'sc' && installed.has('ABEC-SC') ? 'ABEC-SC' : 'ABEC'
+  const absc = lang === 'tc' && installed.has('ABSC-TC') ? 'ABSC-TC' : lang === 'sc' && installed.has('ABSC-SC') ? 'ABSC-SC' : 'ABSC'
   const ai = lang === 'tc' ? 'AICTC' : lang === 'sc' ? 'AICSC' : 'AIC'
   const saved = ((store.settings.favorite_commentaries || []) as string[]).filter((m) => installed.has(m))
-  const preferred = saved.length ? saved : [ai, 'CBSC', 'BI']
+  const preferred = saved.length ? saved : [abec, absc, ai]
   const out: string[] = []
   for (const mod of preferred) {
     if (installed.has(mod) && !out.includes(mod)) out.push(mod)
@@ -254,10 +264,11 @@ async function load(scroll = false) {
   for (const group of groups) {
     const raw = (await callGo<string>('GetCommentarySpan', selectedComm.value, group.b, group.c, group.verses)) || ''
     if (!raw.trim()) continue
-    const body = aiModules.has(selectedComm.value)
+    const isMarkdown = aiModules.has(selectedComm.value) || /^#{1,6}\s/.test(raw.trimStart())
+    const body = isMarkdown
       ? raw
           .split(/<hr\s*\/?>/i)
-          .map((part) => marked.parse(part.trim()) as string)
+          .map((part) => marked.parse(part.trim(), { breaks: true }) as string)
           .join('<hr>')
       : raw
     const verses = group.verses.filter((v) => v > 0)
@@ -276,6 +287,23 @@ function commentaryPlain() {
   const plain = tmp.innerText.trim()
   const title = `# ${passage.value || 'Commentary'} (${selectedComm.value})`
   return plain ? `${title}\n\n${plain}` : ''
+}
+
+function buildCommentaryQuote() {
+  const text = commentaryPlain().slice(0, 3000)
+  if (!text) return null
+  const label = `${selectedComm.value} · ${passage.value || store.t('Commentary')}`
+  return { label, text }
+}
+
+function quoteCommentaryInChat() {
+  const q = buildCommentaryQuote()
+  if (q) store.focusChat({ quotes: [q] })
+}
+
+function quoteCommentaryInAgents() {
+  const q = buildCommentaryQuote()
+  if (q) store.focusAgents({ quotes: [q] })
 }
 
 async function copyCommentary() {

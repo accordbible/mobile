@@ -121,6 +121,48 @@
       </q-expansion-item>
 
       <q-expansion-item
+        v-if="isChapter && chapterInfographics.length"
+        :model-value="!!sectionOpen.infographics"
+        icon="auto_awesome_mosaic"
+        :label="`${store.t('Infographics')} (${chapterInfographics.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.infographics = $event"
+      >
+        <div v-if="sectionOpen.infographics" class="q-pa-sm">
+          <q-chip v-for="item in chapterInfographics" :key="'ig' + item.id" clickable outline color="primary" icon="auto_awesome_mosaic" @click="openVisual('Infographics', item)">{{ item.title }}</q-chip>
+        </div>
+      </q-expansion-item>
+      <q-expansion-item
+        v-if="isChapter && chapterAtlas.length"
+        :model-value="!!sectionOpen.atlas"
+        icon="public"
+        :label="`${store.t('Atlas')} (${chapterAtlas.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.atlas = $event"
+      >
+        <div v-if="sectionOpen.atlas" class="q-pa-sm">
+          <q-chip v-for="item in chapterAtlas" :key="'at' + item.id" clickable outline color="primary" icon="public" @click="openVisual('Atlas', item)">{{ item.title }}</q-chip>
+        </div>
+      </q-expansion-item>
+      <q-expansion-item
+        v-if="isChapter && chapterCollections.harmony.length"
+        :model-value="!!sectionOpen.harmony"
+        icon="view_column"
+        :label="`${store.t('Harmony')} (${chapterCollections.harmony.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.harmony = $event"
+      >
+        <div v-if="sectionOpen.harmony" class="q-pa-sm">
+          <q-chip v-for="item in chapterCollections.harmony" :key="'h' + item.id" clickable outline color="primary" icon="view_column" @click="openCollection('Harmony', item)">{{ item.topic }}</q-chip>
+        </div>
+      </q-expansion-item>
+      <q-expansion-item
         v-if="isChapter && chapterCollections.promises.length"
         :model-value="!!sectionOpen.promises"
         icon="verified"
@@ -131,7 +173,7 @@
         @update:model-value="sectionOpen.promises = $event"
       >
         <div v-if="sectionOpen.promises" class="q-pa-sm">
-          <q-chip v-for="item in chapterCollections.promises" :key="'p' + item.key" clickable outline color="primary" icon="verified" @click="openCollection('Promises', item)">{{ item.topic }}</q-chip>
+          <q-chip v-for="item in chapterCollections.promises" :key="'p' + item.id" clickable outline color="primary" icon="verified" @click="openCollection('Promises', item)">{{ item.topic }}</q-chip>
         </div>
       </q-expansion-item>
       <q-expansion-item
@@ -145,7 +187,110 @@
         @update:model-value="sectionOpen.parallels = $event"
       >
         <div v-if="sectionOpen.parallels" class="q-pa-sm">
-          <q-chip v-for="item in chapterCollections.parallels" :key="'a' + item.key" clickable outline color="primary" icon="compare_arrows" @click="openCollection('Parallels', item)">{{ item.topic }}</q-chip>
+          <q-chip v-for="item in chapterCollections.parallels" :key="'a' + item.id" clickable outline color="primary" icon="compare_arrows" @click="openCollection('Parallels', item)">{{ item.topic }}</q-chip>
+        </div>
+      </q-expansion-item>
+      <q-expansion-item
+        v-if="scopeNTQuotations.length"
+        :model-value="!!sectionOpen.ntq"
+        icon="format_quote"
+        :label="`${store.t('NT Quotations of OT')} (${scopeNTQuotations.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.ntq = $event"
+      >
+        <div v-if="sectionOpen.ntq" class="q-pa-sm">
+          <q-chip
+            v-for="item in scopeNTQuotations"
+            :key="'ntq-' + item.id"
+            clickable
+            outline
+            color="teal"
+            icon="format_quote"
+            @click="openNTQuotation(item)"
+          >
+            {{ item.nt_ref }} ← {{ item.ot_ref }} [{{ item.source_alignment }}]
+          </q-chip>
+        </div>
+      </q-expansion-item>
+      <q-expansion-item
+        v-if="scopeTaxonomies.length"
+        :model-value="!!sectionOpen.taxonomies"
+        icon="fact_check"
+        :label="`${store.t('Bible Lists')} (${scopeTaxonomies.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.taxonomies = $event"
+      >
+        <div v-if="sectionOpen.taxonomies" class="q-pa-sm">
+          <q-chip
+            v-for="item in scopeTaxonomies"
+            :key="'tax-' + item.id"
+            clickable
+            outline
+            color="primary"
+            icon="fact_check"
+            @click="openTaxonomy(item)"
+          >
+            {{ item.title }} <span class="q-ml-xs text-caption">[{{ taxonomyKindLabel(item.kind) }}]</span>
+          </q-chip>
+        </div>
+      </q-expansion-item>
+      <q-expansion-item
+        v-if="isChapter && chapterSpeech.length"
+        :model-value="!!sectionOpen.speech"
+        icon="record_voice_over"
+        :label="`${store.t('Direct Speech')} (${chapterSpeech.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.speech = $event"
+      >
+        <div v-if="sectionOpen.speech" class="q-pa-sm">
+          <div class="row justify-end q-mb-xs">
+            <q-btn flat dense no-caps size="sm" color="primary" icon="open_in_new" :label="store.t('Open in Bible Lists')" @click="openChapterSpeech" />
+          </div>
+          <q-list dense separator>
+            <q-item v-for="s in chapterSpeech.slice(0, 40)" :key="'sp-' + s.id" clickable @click="store.openInArea1(store.currentBible, s.b, s.c, s.start_verse)">
+              <q-item-section>
+                <q-item-label>
+                  <span class="text-weight-medium text-primary">{{ s.ref }}</span>
+                  · {{ s.speaker || store.t('Unspecified') }}<template v-if="s.addressee"> → {{ s.addressee }}</template>
+                  <q-badge v-if="s.speech_genre" outline color="teal" class="q-ml-xs">{{ s.speech_genre.replace(/_/g, ' ') }}</q-badge>
+                </q-item-label>
+                <q-item-label caption lines="2">“{{ s.speech_text }}”</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </div>
+      </q-expansion-item>
+      <q-expansion-item
+        v-if="scopeDivergences.length"
+        :model-value="!!sectionOpen.divergences"
+        icon="compare"
+        :label="`${store.t('MT vs. LXX Divergences')} (${scopeDivergences.length})`"
+        header-class="bg-primary text-white text-weight-bold"
+        expand-icon-class="text-white"
+        class="bm-index-section q-mb-sm"
+        @update:model-value="sectionOpen.divergences = $event"
+      >
+        <div v-if="sectionOpen.divergences" class="q-pa-sm">
+          <q-chip
+            v-for="d in scopeDivergences.slice(0, 120)"
+            :key="`div-${d.b}-${d.c}-${d.v}`"
+            clickable
+            outline
+            :color="d.divergence_class === 'major_divergence' ? 'amber-9' : d.divergence_class === 'mt_only' ? 'deep-orange' : 'teal'"
+            icon="compare_arrows"
+            @click="openDivergence(d)"
+          >
+            {{ store.bookName(d.b, true) }} {{ d.c }}:{{ d.v }}
+            <span class="q-ml-xs text-caption">
+              [{{ d.divergence_class === 'major_divergence' ? `${store.t('Major')} ${Math.round(d.lexical_similarity * 100)}%` : d.divergence_class === 'mt_only' ? 'MT' : 'LXX' }}]
+            </span>
+          </q-chip>
         </div>
       </q-expansion-item>
 
@@ -371,8 +516,11 @@ function vocabBible() {
 interface ScopePerson { id: number; name: string; sex: string }
 interface ScopeEdge { from: number; to: number; relationship: string }
 interface ScopePeopleGraph { people: ScopePerson[]; edges: ScopeEdge[] }
-interface CollectionTopic { tool: number; number: number; topic: string; key: string }
-const chapterCollections = ref<{ promises: CollectionTopic[]; parallels: CollectionTopic[] }>({ promises: [], parallels: [] })
+interface CollectionHit { id: string; kind: string; corpus?: string; topic: string; category: string; refs: string; order: number }
+interface VisualHit { id: string; title: string }
+const chapterCollections = ref<{ harmony: CollectionHit[]; promises: CollectionHit[]; parallels: CollectionHit[] }>({ harmony: [], promises: [], parallels: [] })
+const chapterInfographics = ref<VisualHit[]>([])
+const chapterAtlas = ref<VisualHit[]>([])
 const peopleGraph = ref<ScopePeopleGraph>({ people: [], edges: [] })
 const peopleFilter = ref('')
 const peopleByIdMap = computed(() => {
@@ -410,12 +558,19 @@ const shownEdges = computed(() => {
   })
 })
 
-function openCollection(title: string, item: CollectionTopic) {
-  store.openInNextArea2(title, { query: item.key, b: props.tab.b, c: props.tab.c, v: 1, label: item.topic })
+function openCollection(title: string, item: CollectionHit) {
+  store.openInNextArea2(title, { query: item.id, b: props.tab.b, c: props.tab.c, v: 1, label: item.topic })
+}
+function openVisual(title: string, item: VisualHit) {
+  store.openInNextArea2(title, { query: item.id, b: props.tab.b, c: props.tab.c, v: 1, label: item.title })
 }
 
-function openPerson(person: ScopePerson) {
-  store.openInNextArea2('Characters', { query: `BP${person.id}`, label: person.name })
+function openPerson(person: ScopePerson & { abe_id?: string }) {
+  if (person.abe_id) {
+    store.openInNextArea2('Encyclopedias', { query: person.abe_id, label: person.name })
+  } else {
+    store.openInNextArea2('Relationships', { query: `BP${person.id}`, label: person.name })
+  }
 }
 function openPersonId(id: number) {
   openPerson(personById(id))
@@ -453,7 +608,7 @@ async function drawPlaceMap() {
     bounds.push([pin.lat, pin.lng])
     const marker = L.marker([pin.lat, pin.lng], { icon }).addTo(placeMap)
     marker.bindTooltip(pin.name)
-    marker.on('click', () => store.openInNextArea2('Locations', { query: pin.id, label: pin.name }))
+    marker.on('click', () => store.openInNextArea2('Encyclopedias', { query: pin.id, label: pin.name }))
   }
   if (bounds.length > 1) placeMap.fitBounds(bounds, { padding: [24, 24] })
   setTimeout(() => placeMap?.invalidateSize(), 200)
@@ -471,7 +626,7 @@ const showTranslationVocab = computed(() => {
   return !!vocab.value.version
 })
 const graphLoaded = ref(false)
-const indexKeys = ['people', 'locations', 'topics', 'dictionaries', 'encyclopedia']
+const indexKeys = ['people', 'locations', 'topics']
 let indexGeneration = 0
 const sectionJobs = new Map<string, Promise<void>>()
 
@@ -501,26 +656,11 @@ function moduleOf(kind: string, id: string) {
 
 const groups = computed(() => {
   const raw = [
-    { key: 'people', label: 'Bible People', icon: 'person', chips: data.value.people || [] },
-    { key: 'locations', label: 'Bible Locations', icon: 'place', chips: data.value.locations || [] },
-    { key: 'topics', label: 'Bible Topics', icon: 'topic', chips: data.value.topics || [] },
-    { key: 'dictionaries', label: 'Bible Dictionaries', icon: 'import_contacts', chips: data.value.dictionaries || [] },
-    { key: 'encyclopedia', label: 'Bible Encyclopedia', icon: 'school', chips: data.value.encyclopedia || [] },
+    { key: 'people', label: 'People', icon: 'person', chips: data.value.people || [] },
+    { key: 'locations', label: 'Locations', icon: 'place', chips: data.value.locations || [] },
+    { key: 'topics', label: 'Topics & Theology', icon: 'school', chips: data.value.topics || [] },
   ]
-  return raw.map((group) => {
-    if (!['topics', 'dictionaries', 'encyclopedia'].includes(group.key)) {
-      return { ...group, sections: [{ title: '', chips: group.chips }] }
-    }
-    const buckets = new Map<string, Chip[]>()
-    for (const chip of group.chips) {
-      const title = moduleOf(group.key, chip.id)
-      buckets.set(title, [...(buckets.get(title) || []), chip])
-    }
-    const sections = [...buckets.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([title, chips]) => ({ title, chips }))
-    return { ...group, sections }
-  })
+  return raw.map((group) => ({ ...group, sections: [{ title: '', chips: group.chips }] }))
 })
 
 const visibleGroups = computed(() => {
@@ -596,6 +736,11 @@ function sheetText() {
     }
     lines.push('')
   }
+  if (isChapter.value && chapterCollections.value.harmony.length) {
+    lines.push(`## ${store.t('Harmony')}`)
+    for (const item of chapterCollections.value.harmony) lines.push(`- ${item.topic}`)
+    lines.push('')
+  }
   if (isChapter.value && chapterCollections.value.promises.length) {
     lines.push(`## ${store.t('Promises')}`)
     for (const item of chapterCollections.value.promises) lines.push(`- ${item.topic}`)
@@ -651,22 +796,28 @@ function scopeChapter() {
 
 async function ensureSection(key: string) {
   if (sectionLoaded.value[key]) return
-  const pending = sectionJobs.get(key)
+  const pending = sectionJobs.get('abe')
   if (pending) return pending
   const gen = indexGeneration
   const book = props.tab.b
   const chapter = scopeChapter()
   const job = (async () => {
-    const chips = (await callGo<Chip[]>('GetScopeIndexSection', book, chapter, key)) || []
+    const grouped = (await callGo<Record<string, { id: string; headword: string }[]>>('GetABEForScope', book, chapter, 0)) || {}
     if (gen !== indexGeneration) return
-    data.value = { ...data.value, [key]: chips }
-    sectionLoaded.value = { ...sectionLoaded.value, [key]: true }
+    const toChips = (list?: { id: string; headword: string }[]) => (list || []).map((e) => ({ id: e.id, label: e.headword }))
+    data.value = {
+      ...data.value,
+      people: toChips(grouped.people),
+      locations: toChips(grouped.locations),
+      topics: toChips(grouped.topics),
+    }
+    sectionLoaded.value = { ...sectionLoaded.value, people: true, locations: true, topics: true }
   })()
-  sectionJobs.set(key, job)
+  sectionJobs.set('abe', job)
   try {
     await job
   } finally {
-    if (sectionJobs.get(key) === job) sectionJobs.delete(key)
+    if (sectionJobs.get('abe') === job) sectionJobs.delete('abe')
   }
 }
 
@@ -688,12 +839,140 @@ async function ensureGraph() {
   graphLoaded.value = true
 }
 
+interface ScopeNTQuotation {
+  id: string
+  nt_book: number
+  nt_chapter: number
+  nt_verse: number
+  nt_ref: string
+  ot_ref: string
+  source_alignment: string
+}
+interface ScopeDivergence {
+  b: number
+  c: number
+  v: number
+  divergence_class: string
+  lexical_similarity: number
+}
+interface ScopeTaxonomy {
+  id: string
+  kind: string
+  b: number
+  c: number
+  v: number
+  title: string
+}
+interface ScopeDirectSpeech {
+  id: string
+  b: number
+  c: number
+  start_verse: number
+  ref: string
+  speaker: string
+  addressee: string
+  speech_genre: string
+  speech_text: string
+}
+const scopeNTQuotations = ref<ScopeNTQuotation[]>([])
+const scopeDivergences = ref<ScopeDivergence[]>([])
+const scopeTaxonomies = ref<ScopeTaxonomy[]>([])
+const chapterSpeech = ref<ScopeDirectSpeech[]>([])
+
+function taxonomyKindLabel(kind: string) {
+  switch (kind) {
+    case 'prayer': return store.t('Prayers')
+    case 'miracle': return store.t('Miracles')
+    case 'parable': return store.t('Parables')
+    case 'prophecy': return store.t('Messianic Prophecies')
+    case 'divine_name': return store.t('Divine Names')
+    case 'structure': return store.t('Covenants & Feasts')
+    default: return kind
+  }
+}
+
+function openTaxonomy(item: ScopeTaxonomy) {
+  store.openInArea2('BibleLists', {
+    query: item.id,
+    b: item.b,
+    c: item.c,
+    v: item.v,
+    label: `${store.t('Bible Lists')}: ${item.title}`,
+  }, true)
+}
+
+function openChapterSpeech() {
+  store.openInArea2('BibleLists', {
+    query: 'SPEECH',
+    b: props.tab.b,
+    c: props.tab.c,
+    v: 1,
+    label: `${store.t('Direct Speech')}: ${store.bookName(props.tab.b, true)} ${props.tab.c}`,
+  }, true)
+}
+
+function openNTQuotation(item: ScopeNTQuotation) {
+  store.openInArea2('Parallels', {
+    query: item.id,
+    b: item.nt_book,
+    c: item.nt_chapter,
+    v: item.nt_verse,
+    label: `${store.t('NT Quotations')}: ${item.nt_ref}`,
+  }, true)
+}
+
+function openDivergence(d: ScopeDivergence) {
+  store.openInArea2('CompareChapter', {
+    b: d.b,
+    c: d.c,
+    v: d.v,
+    query: 'MT-LXX',
+    label: `MT vs. LXX · ${store.bookName(d.b, true)} ${d.c}`,
+  }, true)
+}
+
 async function ensureCollections() {
-  if (!isChapter.value) return
   const gen = indexGeneration
-  const collections = (await callGo<{ promises: CollectionTopic[]; parallels: CollectionTopic[] }>('GetChapterCollections', props.tab.b, props.tab.c)) || { promises: [], parallels: [] }
+  const ch = scopeChapter()
+  const ntqPromise = callGo<ScopeNTQuotation[]>('GetNTQuotationsForScope', props.tab.b, ch, 0)
+  const taxPromise = callGo<ScopeTaxonomy[]>('GetTaxonomiesForScope', props.tab.b, ch, 0)
+  const divPromise = props.tab.b >= 1 && props.tab.b <= 39
+    ? callGo<ScopeDivergence[]>('GetChapterLXXDivergences', props.tab.b, ch)
+    : Promise.resolve([] as ScopeDivergence[])
+  if (!isChapter.value) {
+    const [ntqs, taxs, divs] = await Promise.all([ntqPromise, taxPromise, divPromise])
+    if (gen !== indexGeneration) return
+    scopeNTQuotations.value = ntqs || []
+    scopeTaxonomies.value = taxs || []
+    chapterSpeech.value = []
+    scopeDivergences.value = (divs || []).filter((d) =>
+      d.divergence_class === 'major_divergence' || d.divergence_class === 'mt_only' || d.divergence_class === 'lxx_only'
+    )
+    return
+  }
+  const [collections, infos, maps, ntqs, taxs, divs, speech] = await Promise.all([
+    callGo<{ harmony: CollectionHit[]; promises: CollectionHit[]; parallels: CollectionHit[] }>('GetChapterCollectionsV2', props.tab.b, props.tab.c),
+    callGo<VisualHit[]>('GetInfographicsForPassage', props.tab.b, props.tab.c, 1, ''),
+    callGo<VisualHit[]>('GetAtlasForPassage', props.tab.b, props.tab.c, 1, ''),
+    ntqPromise,
+    taxPromise,
+    divPromise,
+    callGo<ScopeDirectSpeech[]>('ListDirectSpeech', '', '', '', props.tab.b, props.tab.c, 60),
+  ])
   if (gen !== indexGeneration) return
-  chapterCollections.value = collections
+  chapterCollections.value = {
+    harmony: collections?.harmony || [],
+    promises: collections?.promises || [],
+    parallels: collections?.parallels || [],
+  }
+  chapterInfographics.value = infos || []
+  chapterAtlas.value = maps || []
+  scopeNTQuotations.value = ntqs || []
+  scopeTaxonomies.value = taxs || []
+  chapterSpeech.value = speech || []
+  scopeDivergences.value = (divs || []).filter((d) =>
+    d.divergence_class === 'major_divergence' || d.divergence_class === 'mt_only' || d.divergence_class === 'lxx_only'
+  )
 }
 
 function openSection(key: string, open: boolean) {
@@ -729,11 +1008,17 @@ async function load() {
   peopleFilter.value = ''
   pins.value = []
   mapBusy.value = false
-  chapterCollections.value = { promises: [], parallels: [] }
+  chapterCollections.value = { harmony: [], promises: [], parallels: [] }
+  chapterInfographics.value = []
+  chapterAtlas.value = []
+  scopeNTQuotations.value = []
+  scopeDivergences.value = []
+  scopeTaxonomies.value = []
+  chapterSpeech.value = []
   sectionOpen.value = {}
   mapOpen.value = false
   clearPlaceMap()
-  if (isChapter.value) void ensureCollections()
+  void ensureCollections()
 }
 
 function rarity(count?: number) {
@@ -804,12 +1089,8 @@ function wordTip(word: TransWord) {
   return [`vv. ${verses}`, lemmas].filter(Boolean).join(' · ')
 }
 
-function openChip(kind: string, chip: Chip) {
-  if (kind === 'people') store.openInArea2('Characters', { query: chip.id, label: chip.label }, true)
-  else if (kind === 'locations') store.openInArea2('Locations', { query: chip.id, label: chip.label }, true)
-  else if (kind === 'topics') store.openInArea2('Topics', { query: chip.id, label: chip.label }, true)
-  else if (kind === 'dictionaries') store.openInArea2('Dictionaries', { query: chip.id, label: chip.label }, true)
-  else store.openInArea2('Encyclopedias', { query: chip.id, label: chip.label }, true)
+function openChip(_kind: string, chip: Chip) {
+  store.openInArea2('Encyclopedias', { query: chip.id, label: chip.label }, true)
 }
 
 function openBookTool(title: string, extra: Partial<TabItem> = {}) {

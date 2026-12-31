@@ -24,6 +24,7 @@ let toolPickBCV: { b: number; c: number; v: number } | null = null
 let lastLiveArea: 'bible' | 'tool' | '' = ''
 let pointerDown = false
 let downArea: 'bible' | 'tool' | '' = ''
+let selectionBumpedThisGesture = false
 let clauseMark: { root: HTMLElement; key: string } | null = null
 let pinnedWord = ''
 
@@ -140,6 +141,7 @@ function currentPick(): { area: 'bible' | 'tool' | ''; text: string } {
 }
 
 export const hasWordSelection = ref(false)
+export const selectionVersion = ref(0)
 
 function updateSelectionFlag() {
   hasWordSelection.value = !!(usableSearchText(biblePick) || usableSearchText(toolPick))
@@ -179,6 +181,7 @@ function rememberSelection() {
   const live = currentPick()
   if (live.text) {
     const bcv = liveSelectionBCV()
+    const changed = live.text !== lastSelection || (live.area !== '' && live.area !== lastLiveArea) || !hasWordSelection.value
     if (live.area === 'bible') {
       biblePick = live.text
       biblePickBCV = bcv
@@ -189,6 +192,10 @@ function rememberSelection() {
     if (live.area) lastLiveArea = live.area
     lastSelection = live.text
     updateSelectionFlag()
+    if (changed && hasWordSelection.value) {
+      selectionVersion.value++
+      selectionBumpedThisGesture = true
+    }
     return
   }
   // The click that opens a menu collapses the highlight. Keep the text
@@ -364,6 +371,7 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       pointerEndTimer = null
     }
     pointerDown = true
+    selectionBumpedThisGesture = false
     // Clicking/tapping a button, toolbar, or floating lookup/launch control must
     // never wipe the saved selection that the button is about to search or look up.
     const keepSelection = !!target?.closest?.('.bm-tool-launch, .bm-lookup-fab, .bm-english-lookup, .bm-quick-search, .q-header, .q-footer, button, .q-btn')
@@ -372,11 +380,32 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
     if (live.area === 'bible' && live.text) biblePick = live.text
     else if (live.area === 'tool' && live.text) toolPick = live.text
   }
-  const onPointerEnd = () => {
+  const onPointerEnd = (isCancel = false) => {
     if (pointerEndTimer !== null) window.clearTimeout(pointerEndTimer)
+    const startedInPane = downArea !== ''
     pointerEndTimer = window.setTimeout(() => {
       pointerDown = false
       pointerEndTimer = null
+      if (!isCancel && startedInPane && !selectionBumpedThisGesture) {
+        const live = currentPick()
+        if (live.text && usableSearchText(live.text)) {
+          const bcv = liveSelectionBCV()
+          if (live.area === 'bible') {
+            biblePick = live.text
+            biblePickBCV = bcv
+          } else if (live.area === 'tool') {
+            toolPick = live.text
+            toolPickBCV = bcv
+          }
+          if (live.area) lastLiveArea = live.area
+          lastSelection = live.text
+          updateSelectionFlag()
+          if (hasWordSelection.value) {
+            selectionVersion.value++
+            selectionBumpedThisGesture = true
+          }
+        }
+      }
     }, 120)
   }
 
@@ -384,16 +413,16 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
     lastTouchTime = Date.now()
     onPointerStart(ev.target as Element | null)
   }, { passive: true, capture: true })
-  document.addEventListener('touchend', onPointerEnd, { passive: true, capture: true })
-  document.addEventListener('touchcancel', onPointerEnd, { passive: true, capture: true })
+  document.addEventListener('touchend', () => onPointerEnd(false), { passive: true, capture: true })
+  document.addEventListener('touchcancel', () => onPointerEnd(true), { passive: true, capture: true })
   document.addEventListener('pointerdown', (ev) => {
     onPointerStart(ev.target as Element | null)
   }, true)
-  document.addEventListener('pointerup', onPointerEnd, true)
+  document.addEventListener('pointerup', () => onPointerEnd(false), true)
   document.addEventListener('mousedown', (ev) => {
     onPointerStart(ev.target as Element | null)
   }, true)
-  document.addEventListener('mouseup', onPointerEnd, true)
+  document.addEventListener('mouseup', () => onPointerEnd(false), true)
   document.addEventListener('selectionchange', rememberSelection)
   document.addEventListener('mouseup', rememberSelection)
   document.addEventListener('touchend', rememberSelection, { passive: true })
@@ -436,9 +465,9 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   }, true)
 
   document.addEventListener('contextmenu', (ev) => {
-    // On touch devices (Android/iOS), long-pressing a word fires `contextmenu`.
+    // On touch devices, long-pressing a word fires `contextmenu`.
     // Do not hijack it so native text selection works; Verse Tools stays
-    // accessible via the Verse Tools toolbar button (and mouse right-click).
+    // accessible via the Verse Tools toolbar button and mouse right-click.
     const pointerType = (ev as PointerEvent).pointerType
     if (pointerType === 'touch' || pointerType === 'pen' || (!pointerType && Date.now() - lastTouchTime < 1500)) {
       return
@@ -476,7 +505,9 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       case 'bdagid':
       case 'halotid':
       case 'chalotid':
-      case 'lsjid': {
+      case 'lsjid':
+      case 'abhlid':
+      case 'abglid': {
         const id = String(args[0] || '')
         store.openInArea2('Lexicons', { query: id, label: id || 'Lexicon' }, true)
         break
@@ -530,33 +561,31 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
       }
       case 'bibleDict': {
         const path = String(args[0] || '')
-        store.openInArea2('Dictionaries', { query: path, label: path || 'Dictionary' }, true)
+        store.openInArea2('Encyclopedias', { query: path, label: path || 'Encyclopedia' }, true)
         break
       }
       case 'encyclopedia': {
         const table = String(args[0] || '')
         const path = String(args[1] || '')
         store.openInArea2('Encyclopedias', {
-          query: path ? `${table}:::${path}` : table,
-          label: path || 'Encyclopedia',
+          query: path || table,
+          label: path || table || 'Encyclopedia',
         }, true)
         break
       }
       case 'exlbl':
-        store.openInArea2('Locations', { query: String(args[0] || ''), label: 'Locations' }, true)
-        break
       case 'exlbp':
-        store.openInArea2('Characters', { query: String(args[0] || ''), label: 'Characters' }, true)
-        break
       case 'exlbt':
-        store.openInArea2('Topics', { query: String(args[0] || ''), label: 'Topics' }, true)
+        store.openInArea2('Encyclopedias', { query: String(args[0] || ''), label: 'Encyclopedia' }, true)
         break
       case 'promise':
         store.openInArea2('Promises', { query: `${args[0]}.${args[1]}`, label: 'Promises' }, true)
         break
       case 'parallel':
-      case 'harmony':
         store.openInArea2('Parallels', { query: `${args[0]}.${args[1]}`, label: 'Parallels' }, true)
+        break
+      case 'harmony':
+        store.openInArea2('Harmony', { query: String(args[0] || ''), label: 'Harmony' }, true)
         break
       case 'website':
         if (args[0]) void callGo('OpenExternalURL', String(args[0]))
@@ -615,26 +644,9 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
         break
       }
       case 'searchEntry': {
-        const module = String(args[0] || '')
         const title = String(args[1] || args[0] || '')
-        const dictionaries = ['AMT', 'BBD', 'BMC', 'BUC', 'CBA', 'DRE', 'EAS', 'FAU', 'FOS', 'HBN', 'MOR', 'PMD', 'SBD', 'USS', 'VNT']
-        const encyclopedias = ['DAC', 'DCG', 'HAS', 'ISB', 'ISBE', 'KIT', 'MSC']
-        const topics = ['HIT', 'NAV', 'TCR', 'TOR', 'TOP']
-        if (dictionaries.includes(module)) {
-          store.openInArea2('Dictionaries', {
-            query: title ? `${module}:::${title}` : module,
-            label: title || 'Dictionary',
-          }, true)
-        } else if (encyclopedias.includes(module)) {
-          const table = module === 'ISBE' ? 'ISB' : module
-          store.openInArea2('Encyclopedias', { query: `${table}:::${title}`, label: title || 'Encyclopedia' }, true)
-        } else if (topics.includes(module)) {
-          store.openInArea2('Topics', { query: title, label: title || 'Topic' }, true)
-        } else if (module === 'EXLBL' || module === 'EXLBP' || module === 'EXLBT') {
-          const tool = module === 'EXLBL' ? 'Locations' : module === 'EXLBP' ? 'Characters' : 'Topics'
-          store.openInArea2(tool, { query: title, label: title || store.t(tool) }, true)
-        } else if (title) {
-          store.openInArea2('Dictionaries', { query: title, label: title }, true)
+        if (title) {
+          store.openInArea2('Encyclopedias', { query: title, label: title || 'Encyclopedia' }, true)
         }
         break
       }
@@ -684,6 +696,8 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   w.halotid = (s: string) => window.emitEvent?.('halotid', [s])
   w.chalotid = (s: string) => window.emitEvent?.('chalotid', [s])
   w.lsjid = (s: string) => window.emitEvent?.('lsjid', [s])
+  w.abhlid = (s: string) => window.emitEvent?.('abhlid', [s])
+  w.abglid = (s: string) => window.emitEvent?.('abglid', [s])
   w.cr = (b: number, c: number, v: number) => window.emitEvent?.('cr', [b, c, v])
   w.note = (b: number, c: number, v: number) => window.emitEvent?.('note', [b, c, v])
   w.bn = (b: number, c: number, v: number) => window.emitEvent?.('bn', [b, c, v])

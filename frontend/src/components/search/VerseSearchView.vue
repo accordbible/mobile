@@ -276,6 +276,9 @@
                   <q-item clickable v-close-popup @click="openHere(r, true)">
                     <q-item-section>{{ store.t('Open in new tab') }}</q-item-section>
                   </q-item>
+                  <q-item clickable v-close-popup @click="askInChat(r)">
+                    <q-item-section>{{ store.t('Ask Chat') }}</q-item-section>
+                  </q-item>
                   <q-item clickable v-close-popup @click="askAbout(r)">
                     <q-item-section>{{ store.t('Quote in Agents') }}</q-item-section>
                   </q-item>
@@ -745,8 +748,16 @@ function versePlain(row: VerseHit) {
   return `[${row.bible} ${row.ref}] ${plain(row.content)}`
 }
 
+async function fetchVersePlain(row: VerseHit) {
+  try {
+    const text = await callGo<string>('GetBibleVersePlain', row.bible, row.b, row.c, row.v)
+    if (text && text.trim()) return `[${row.bible} ${row.ref}] ${text.trim()}`
+  } catch {}
+  return versePlain(row)
+}
+
 async function copyVerse(row: VerseHit) {
-  const text = versePlain(row)
+  const text = await fetchVersePlain(row)
   try {
     await navigator.clipboard.writeText(text)
     $q.notify({ message: store.t('Copied'), type: 'positive', timeout: 1200 })
@@ -755,9 +766,17 @@ async function copyVerse(row: VerseHit) {
   }
 }
 
-function askAbout(row: VerseHit) {
+async function askInChat(row: VerseHit) {
+  const text = await fetchVersePlain(row)
+  store.focusChat({
+    quotes: [{ label: `${row.bible} ${row.ref}`, text }],
+  })
+}
+
+async function askAbout(row: VerseHit) {
+  const text = await fetchVersePlain(row)
   store.focusAgents({
-    quotes: [{ label: `${row.bible} ${row.ref}`, text: versePlain(row) }],
+    quotes: [{ label: `${row.bible} ${row.ref}`, text }],
   })
 }
 
@@ -1028,7 +1047,7 @@ const hitTotal = computed(() => {
 })
 
 async function loadMorphology() {
-  if (!/^[EGHL]\d+\|/i.test(query.value.trim())) {
+  if (!/^(?:ABHL|ABGL|[EGHL])\d+\|/i.test(query.value.trim())) {
     morphBars.value = []
     return
   }
@@ -1040,7 +1059,7 @@ async function loadMorphology() {
 }
 
 function applyMorph(morphology: string) {
-  const match = query.value.trim().match(/^([EGHL]\d+)\|/i)
+  const match = query.value.trim().match(/^((?:ABHL|ABGL|[EGHL])\d+)\|/i)
   if (!match) return
   query.value = `${match[1]}|${morphology},%`
   runSearch()

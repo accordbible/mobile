@@ -104,7 +104,7 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 		return nil
 	}
 
-	extraCols := []string{"ClauseID", "Gloss", "Source", "eStrongContextSpecific", "BDAGContextSpecific", "LSJContextSpecific", "HALOTContextSpecific", "CHALOTContextSpecific", "BDBEContextSpecific"}
+	extraCols := []string{"ClauseID", "Gloss", "Source", "eStrongContextSpecific", "BDAGContextSpecific", "LSJContextSpecific", "HALOTContextSpecific", "CHALOTContextSpecific", "BDBEContextSpecific", "ABHLContextSpecific", "ABGLContextSpecific"}
 	present := map[string]bool{}
 	if rows, err := conn.Query("PRAGMA table_info(morphology)"); err == nil {
 		for rows.Next() {
@@ -121,9 +121,11 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 	}
 
 	var presentExtras []string
+	var extraExprs []string
 	for _, col := range extraCols {
 		if present[col] {
 			presentExtras = append(presentExtras, col)
+			extraExprs = append(extraExprs, "COALESCE("+col+", '')")
 		}
 	}
 
@@ -138,10 +140,10 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 	case present["RefinedTranslation"]:
 		transExpr = "COALESCE(RefinedTranslation, '')"
 	}
-	baseCols := "WordID, Book, Chapter, Verse, Word, LexicalEntry, MorphologyCode, Morphology, Lexeme, Transliteration, Pronunciation, Interlinear, " + transExpr
+	baseCols := "WordID, Book, Chapter, Verse, COALESCE(Word, ''), COALESCE(LexicalEntry, ''), COALESCE(MorphologyCode, ''), COALESCE(Morphology, ''), COALESCE(Lexeme, ''), COALESCE(Transliteration, ''), COALESCE(Pronunciation, ''), COALESCE(Interlinear, ''), " + transExpr
 	cols := baseCols
-	if len(presentExtras) > 0 {
-		cols += ", " + strings.Join(presentExtras, ", ")
+	if len(extraExprs) > 0 {
+		cols += ", " + strings.Join(extraExprs, ", ")
 	}
 
 	isLXX := strings.HasPrefix(word, "wl")
@@ -299,9 +301,20 @@ func lexiconLinkLines(lexicalEntry string, extraMap map[string]string, available
 		}
 		extraLines = append(extraLines, strings.Join(links, ", "))
 	}
-	for _, lexName := range []string{"BDAG", "LSJ", "HALOT", "CHALOT", "BDBE"} {
-		if !available[lexName] {
-			continue
+	for _, lexName := range []string{"BDAG", "LSJ", "HALOT", "CHALOT", "BDBE", "ABHL", "ABGL"} {
+		resolvedLex := lexName
+		if !available[resolvedLex] {
+			if lexName == "ABHL" || lexName == "ABGL" {
+				for _, alt := range []string{lexName + "-TC", lexName + "-SC"} {
+					if available[alt] {
+						resolvedLex = alt
+						break
+					}
+				}
+			}
+			if !available[resolvedLex] {
+				continue
+			}
 		}
 		raw := extraMap[lexName+"ContextSpecific"]
 		if raw == "" {
@@ -311,7 +324,7 @@ func lexiconLinkLines(lexicalEntry string, extraMap map[string]string, available
 		for _, e := range strings.Split(raw, ",") {
 			e = strings.TrimSpace(e)
 			if e != "" {
-				links = append(links, fmt.Sprintf(`<ref onclick="emitEvent('wd', ['%s:::%s']); return false;">%s</ref>`, lexName, e, e))
+				links = append(links, fmt.Sprintf(`<ref onclick="emitEvent('wd', ['%s:::%s']); return false;">%s</ref>`, resolvedLex, e, e))
 			}
 		}
 		if len(links) > 0 {
@@ -331,7 +344,7 @@ func morphLexiconLine(dbPath string, wordID int, hebrew bool, available map[stri
 	if err != nil {
 		return ""
 	}
-	extraCols := []string{"eStrongContextSpecific", "BDAGContextSpecific", "LSJContextSpecific", "HALOTContextSpecific", "CHALOTContextSpecific", "BDBEContextSpecific"}
+	extraCols := []string{"eStrongContextSpecific", "BDAGContextSpecific", "LSJContextSpecific", "HALOTContextSpecific", "CHALOTContextSpecific", "BDBEContextSpecific", "ABHLContextSpecific", "ABGLContextSpecific"}
 	present := map[string]bool{}
 	if rows, err := conn.Query("PRAGMA table_info(morphology)"); err == nil {
 		for rows.Next() {
@@ -2611,7 +2624,22 @@ func repairHebrewDigitBreak(s string) string {
 		inner = strings.ReplaceAll(inner, "\u008b", "א")
 		rs := []rune(inner)
 		out := make([]rune, 0, len(rs))
+		inTag := false
 		for i := 0; i < len(rs); i++ {
+			if rs[i] == '<' {
+				inTag = true
+				out = append(out, rs[i])
+				continue
+			}
+			if rs[i] == '>' {
+				inTag = false
+				out = append(out, rs[i])
+				continue
+			}
+			if inTag {
+				out = append(out, rs[i])
+				continue
+			}
 			if i+2 < len(rs) && rs[i] == '2' && rs[i+1] == '2' && unicode.Is(unicode.Hebrew, rs[i+2]) && unicode.Is(unicode.Mn, rs[i+2]) {
 				i++
 				continue

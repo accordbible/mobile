@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Capacitor
 import Mobilecore
 
@@ -14,6 +15,32 @@ public class AccordBibleCorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static var serverUrl: String = ""
     private static var resolvedDataDir: String = ""
+    private var foregroundObserver: NSObjectProtocol?
+
+    override public func load() {
+        foregroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let baseDir = self.resolveBaseDir()
+                var err: NSError?
+                let url = MobilecoreStartServer(baseDir, &err)
+                if err == nil && !url.isEmpty {
+                    AccordBibleCorePlugin.resolvedDataDir = baseDir
+                    AccordBibleCorePlugin.serverUrl = url
+                }
+            }
+        }
+    }
+
+    deinit {
+        if let observer = foregroundObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
 
     private func resolveBaseDir() -> String {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -25,17 +52,15 @@ public class AccordBibleCorePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func startServer(_ call: CAPPluginCall) {
-        if AccordBibleCorePlugin.serverUrl.isEmpty {
-            let baseDir = resolveBaseDir()
-            var err: NSError?
-            let url = MobilecoreStartServer(baseDir, &err)
-            if let err = err {
-                call.reject("Failed to start AccordBible Go core: \(err.localizedDescription)", nil, err)
-                return
-            }
-            AccordBibleCorePlugin.resolvedDataDir = baseDir
-            AccordBibleCorePlugin.serverUrl = url
+        let baseDir = resolveBaseDir()
+        var err: NSError?
+        let url = MobilecoreStartServer(baseDir, &err)
+        if let err = err {
+            call.reject("Failed to start AccordBible Go core: \(err.localizedDescription)", nil, err)
+            return
         }
+        AccordBibleCorePlugin.resolvedDataDir = baseDir
+        AccordBibleCorePlugin.serverUrl = url
         call.resolve([
             "url": AccordBibleCorePlugin.serverUrl,
             "dataDir": AccordBibleCorePlugin.resolvedDataDir

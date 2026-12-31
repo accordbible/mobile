@@ -134,6 +134,8 @@ func (a *App) rewriteMediaURLs(html string) string {
 		"/lxx_audio/",
 		"/lxx_a_audio/",
 		"/timelines/",
+		"/infographics/",
+		"/atlas/",
 		"/audio/",
 		"/podcast/",
 	} {

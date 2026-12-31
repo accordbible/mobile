@@ -174,20 +174,29 @@ func (e *Engine) executeRaw(rawQuery, lang string, custom bool) string {
 		return e.getCollection("PROMISES", "Promises", rest, lang, custom)
 	case "parallels":
 		return e.getCollection("PARALLEL", "Parallels", rest, lang, custom)
+	case "harmony":
+		return e.getCollection("HARMONY", "Harmony", rest, lang, custom)
 	case "lexicons", "lexicon":
 		return e.getLexicon(rest, custom)
 	case "chronology":
 		return e.getChronology(rest)
-	case "topics":
-		return e.getEXLB("exlbt", rest, lang)
-	case "locations":
-		return e.getEXLB("exlbl", rest, lang)
-	case "characters":
-		return e.getEXLB("exlbp", rest, lang)
-	case "dictionaries":
-		return studyMarkdown(db.FetchDataEntry(filepath.Join(e.Cfg.DataDir, "data", "dictionary.data"), "Dictionary", rest))
-	case "encyclopedias":
-		return e.getEncyclopedia(rest)
+	case "topics", "locations", "characters", "dictionaries", "encyclopedias", "encyclopedia":
+		if art := db.FetchABEArticle(e.Cfg.DataDir, lang, lang, rest); art != nil && art.HTML != "" {
+			return studyMarkdown(art.HTML)
+		}
+		if keyword == "dictionaries" {
+			return studyMarkdown(db.FetchDataEntry(filepath.Join(e.Cfg.DataDir, "data", "dictionary.data"), "Dictionary", rest))
+		}
+		if keyword == "encyclopedias" || keyword == "encyclopedia" {
+			return e.getEncyclopedia(rest)
+		}
+		exlbTbl := "exlbt"
+		if keyword == "locations" {
+			exlbTbl = "exlbl"
+		} else if keyword == "characters" {
+			exlbTbl = "exlbp"
+		}
+		return e.getEXLB(exlbTbl, rest, lang)
 	default:
 		return "[NO_CONTENT]"
 	}
@@ -417,8 +426,12 @@ func (e *Engine) getTreasury(q, lang string) string {
 
 func (e *Engine) getCollection(table, label, q, lang string, custom bool) string {
 	bibles, _, query := e.resolveOptions(q, e.Cfg.GetDefaultBible(lang), custom)
-	collDB := filepath.Join(e.Cfg.DataDir, "collections3.sqlite")
-	topic, passages := db.FetchCollectionEntry(collDB, table, query)
+	collV2 := filepath.Join(e.Cfg.DataDir, "collections.sqlite")
+	topic, passages := db.LookupCollectionForAPI(collV2, table, lang, query)
+	if passages == "" {
+		collDB := filepath.Join(e.Cfg.DataDir, "collections3.sqlite")
+		topic, passages = db.FetchCollectionEntry(collDB, table, query)
+	}
 	if passages == "" {
 		return "[NO_CONTENT]"
 	}
@@ -428,11 +441,31 @@ func (e *Engine) getCollection(table, label, q, lang string, custom bool) string
 
 func (e *Engine) getLexicon(q string, custom bool) string {
 	lex := "SECE"
-	topic := q
+	topic := strings.TrimSpace(q)
 	if strings.Contains(q, ":::") {
 		spl := strings.SplitN(q, ":::", 2)
 		lex = spl[0]
-		topic = spl[1]
+		topic = strings.TrimSpace(spl[1])
+	} else {
+		upper := strings.ToUpper(topic)
+		switch {
+		case strings.HasPrefix(upper, "ABHL"):
+			lex = "ABHL"
+		case strings.HasPrefix(upper, "ABGL"):
+			lex = "ABGL"
+		case strings.HasPrefix(upper, "BDAG"):
+			lex = "BDAG"
+		case strings.HasPrefix(upper, "HALOT"):
+			lex = "HALOT"
+		case strings.HasPrefix(upper, "CHALOT"):
+			lex = "CHALOT"
+		case strings.HasPrefix(upper, "LSJ"):
+			lex = "LSJ"
+		case strings.HasPrefix(upper, "BDBE"):
+			lex = "BDBE"
+		case strings.HasPrefix(upper, "BDB"):
+			lex = "BDB"
+		}
 	}
 	p := e.Cfg.GetLexiconPath(lex, custom)
 	if p == "" {
@@ -455,29 +488,19 @@ func (e *Engine) getChronology(q string) string {
 }
 
 func (e *Engine) getEXLB(table, q, lang string) string {
-	if lang == "tc" || lang == "sc" {
-		table += "_" + lang
-	}
-	html := db.FetchDataEntry(filepath.Join(e.Cfg.DataDir, "data", "exlb3.data"), table, q)
-	if html == "" {
+	art := db.FetchABEArticle(e.Cfg.DataDir, lang, lang, q)
+	if art == nil || art.HTML == "" {
 		return "[NO_CONTENT]"
 	}
-	return studyMarkdown(html)
+	return studyMarkdown(art.HTML)
 }
 
 func (e *Engine) getEncyclopedia(q string) string {
-	tbl := "ISB"
-	if strings.Contains(q, ":::") {
-		spl := strings.SplitN(q, ":::", 2)
-		tbl = spl[0]
-		q = spl[1]
-	} else if len(q) >= 3 {
-		prefix := q[:3]
-		if _, ok := config.Encyclopedias[prefix]; ok {
-			tbl = prefix
-		}
+	art := db.FetchABEArticle(e.Cfg.DataDir, "eng", "eng", q)
+	if art == nil || art.HTML == "" {
+		return "[NO_CONTENT]"
 	}
-	return studyMarkdown(db.FetchDataEntry(filepath.Join(e.Cfg.DataDir, "data", "encyclopedia.data"), tbl, q))
+	return studyMarkdown(art.HTML)
 }
 
 // studyMarkdown keeps a lexicon or dictionary id that lives only in a link,

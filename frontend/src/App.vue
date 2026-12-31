@@ -41,7 +41,7 @@
             <q-tooltip>{{ store.t('Notes') }}</q-tooltip>
           </q-btn>
           <q-btn flat dense round :icon="toolIcon[favoriteTool] || 'link'" class="q-mr-xs" @click.stop="openFavoriteTool()">
-            <q-tooltip>{{ favoriteTool === 'Agents' ? shortcutHint('AccordBible Agents', 'agents') : store.t(toolLabel[favoriteTool] || favoriteTool) }}</q-tooltip>
+            <q-tooltip>{{ favoriteTool === 'Agents' ? shortcutHint('Agents', 'agents') : store.t(toolLabel[favoriteTool] || favoriteTool) }}</q-tooltip>
           </q-btn>
           <q-btn
             flat
@@ -187,6 +187,9 @@
                         <q-separator v-if="id === 'Indexes'" class="q-my-xs" />
                       </template>
                       <q-separator class="q-my-xs" />
+                      <q-item clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab('Chat')">
+                        <q-item-section>{{ store.t(toolLabel.Chat) }}</q-item-section>
+                      </q-item>
                       <q-item clickable v-close-popup class="bm-tool-launch" @click="addArea2Tab('Agents')">
                         <q-item-section>{{ store.t(toolLabel.Agents) }}</q-item-section>
                       </q-item>
@@ -245,15 +248,23 @@
                   <StudyHubTool v-else-if="t.title === 'StudyHub'" :tab="t" />
                   <WordStudyTool v-else-if="t.title === 'WordStudy'" :tab="t" />
                   <VerseSearchView v-else-if="t.title === 'Verses'" :tab="t" />
-                  <AiChatView v-else-if="['Agents', 'Chat', 'Partner', 'Agent', 'Workspace'].includes(t.title)" :tab="t" />
-                  <ReferenceToolsView v-else-if="['Chronology', 'Timelines', 'Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'].includes(t.title) && !(keepMedia && (t.title === 'Audio' || t.title === 'Podcast'))" :tab="t" />
+                  <DirectChatView v-else-if="t.title === 'Chat'" :tab="t" />
+                  <AiChatView v-else-if="['Agents', 'Partner', 'Agent', 'Workspace'].includes(t.title)" :tab="t" />
+                  <ChronologyTool v-else-if="t.title === 'Chronology'" :tab="t" />
+                  <TimelinesTool v-else-if="t.title === 'Timelines'" :tab="t" />
+                  <ReferenceToolsView v-else-if="['Books', 'Indexes', 'Summary', 'Analysis', 'Audio', 'Podcast', 'Study'].includes(t.title) && !(keepMedia && (t.title === 'Audio' || t.title === 'Podcast'))" :tab="t" />
                   <ReadingPlanTool v-else-if="t.title === 'ReadingPlan'" :tab="t" />
+                  <InfographicsTool v-else-if="t.title === 'Infographics'" :tab="t" />
+                  <AtlasTool v-else-if="t.title === 'Atlas'" :tab="t" />
                   <MapTool v-else-if="t.title === 'Maps'" :tab="t" />
                   <JourneyTool v-else-if="t.title === 'Journey'" :tab="t" />
                   <FamilyTool v-else-if="t.title === 'Relationships'" :tab="t" />
                   <ScopeIndexTool v-else-if="t.title === 'BookIndex' || t.title === 'ChapterIndex'" :tab="t" />
                   <ParousiaView v-else-if="t.title === 'Parousia'" :tab="t" />
+                  <HarmonyTool v-else-if="t.title === 'Harmony'" :tab="t" />
                   <CollectionTool v-else-if="t.title === 'Promises' || t.title === 'Parallels'" :tab="t" />
+                  <BibleListsTool v-else-if="t.title === 'BibleLists'" :tab="t" />
+                  <EncyclopediaTool v-else-if="['Encyclopedias', 'Encyclopedia', 'Topics', 'Characters', 'Locations', 'Dictionaries'].includes(t.title)" :tab="t" />
                   <NamesTool v-else-if="t.title === 'Names'" :tab="t" />
                   <ReferenceSearchView v-else-if="!(keepMedia && (t.title === 'Audio' || t.title === 'Podcast' || t.title === 'MultiTool'))" :tab="t" />
                 </q-tab-panel>
@@ -372,7 +383,7 @@ import { useQuasar } from 'quasar'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { useAppStore } from './stores/appStore'
-import { callGo, onGoEvent } from './bridge/wails'
+import { callGo, ensureMobileBridgeAlive, onApiBaseUrlChange, onGoEvent } from './bridge/wails'
 import { selectionForSearch, setupGlobalBibleEvents } from './composables/useBibleEvents'
 import { englishLookupState, hideEnglishLookup, triggerEnglishLookup } from './composables/useEnglishLookup'
 import { clearTooltipCache, hideTooltip, initTooltipListeners, tooltipState } from './composables/useTooltip'
@@ -402,17 +413,25 @@ const CompareChapterTool = defineAsyncComponent(() => import('./components/tools
 const MultiTool = defineAsyncComponent(() => import('./components/tools/MultiTool.vue'))
 const NotesTool = defineAsyncComponent(() => import('./components/tools/NotesTool.vue'))
 const StudyHubTool = defineAsyncComponent(() => import('./components/tools/StudyHubTool.vue'))
+const ChronologyTool = defineAsyncComponent(() => import('./components/tools/ChronologyTool.vue'))
+const TimelinesTool = defineAsyncComponent(() => import('./components/tools/TimelinesTool.vue'))
 const ReferenceToolsView = defineAsyncComponent(() => import('./components/tools/ReferenceToolsView.vue'))
 const ReadingPlanTool = defineAsyncComponent(() => import('./components/tools/ReadingPlanTool.vue'))
 const ReferenceSearchView = defineAsyncComponent(() => import('./components/search/ReferenceSearchView.vue'))
+const InfographicsTool = defineAsyncComponent(() => import('./components/tools/InfographicsTool.vue'))
+const AtlasTool = defineAsyncComponent(() => import('./components/tools/AtlasTool.vue'))
 const MapTool = defineAsyncComponent(() => import('./components/tools/MapTool.vue'))
 const JourneyTool = defineAsyncComponent(() => import('./components/tools/JourneyTool.vue'))
 const FamilyTool = defineAsyncComponent(() => import('./components/tools/FamilyTool.vue'))
 const ScopeIndexTool = defineAsyncComponent(() => import('./components/tools/ScopeIndexTool.vue'))
 const ParousiaView = defineAsyncComponent(() => import('./components/teachings/ParousiaView.vue'))
+const HarmonyTool = defineAsyncComponent(() => import('./components/tools/HarmonyTool.vue'))
 const CollectionTool = defineAsyncComponent(() => import('./components/tools/CollectionTool.vue'))
+const BibleListsTool = defineAsyncComponent(() => import('./components/tools/BibleListsTool.vue'))
+const EncyclopediaTool = defineAsyncComponent(() => import('./components/tools/EncyclopediaTool.vue'))
 const NamesTool = defineAsyncComponent(() => import('./components/tools/NamesTool.vue'))
 const AiChatView = defineAsyncComponent(() => import('./components/ai/AiChatView.vue'))
+const DirectChatView = defineAsyncComponent(() => import('./components/ai/DirectChatView.vue'))
 const WordStudyTool = defineAsyncComponent(() => import('./components/tools/WordStudyTool.vue'))
 import { favoriteToolTabTitle, isNoteToolId, isSearchTool, noteTabPayload, openQuickTool, searchToolIds, studyToolIds, toolIcon, toolLabel, toolOptions, toolShortLabel } from './utils/toolMenu'
 import { groupedBibleOptions, verseComparisonBibles } from './utils/bibleOptions'
@@ -1041,6 +1060,12 @@ onMounted(async () => {
   else await runLibrary(false)
 
   if (Capacitor.isNativePlatform()) {
+    onApiBaseUrlChange((url) => {
+      store.mediaBaseURL = url
+    })
+    void CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) void ensureMobileBridgeAlive()
+    })
     void CapApp.addListener('appUrlOpen', ({ url }) => {
       if (url) void callGo('AcceptDeepLink', url)
     })

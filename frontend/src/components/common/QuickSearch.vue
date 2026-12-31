@@ -42,7 +42,7 @@ import { callGo } from '../../bridge/wails'
 import { selectionForSearchWithArea } from '../../composables/useBibleEvents'
 import { useAppStore } from '../../stores/appStore'
 import { verseComparisonBibles } from '../../utils/bibleOptions'
-import { shareActiveArea } from '../../utils/print'
+import { printActiveArea } from '../../utils/print'
 import { isMacPlatform, shortcutKeyFor, tooltipWithShortcut } from '../../utils/shortcuts'
 import { noteTabPayload, toolLabel, toolOptions } from '../../utils/toolMenu'
 
@@ -109,11 +109,12 @@ const toolTitles: Record<string, string> = {
   promises_: 'Promises',
   parallels: 'Parallels',
   parallels_: 'Parallels',
-  topics: 'Topics',
-  characters: 'Characters',
-  locations: 'Locations',
-  dictionaries: 'Dictionaries',
+  topics: 'Encyclopedias',
+  characters: 'Encyclopedias',
+  locations: 'Encyclopedias',
+  dictionaries: 'Encyclopedias',
   encyclopedias: 'Encyclopedias',
+  encyclopedia: 'Encyclopedias',
   lexicons: 'Lexicons',
   maps: 'Maps',
   relationships: 'Relationships',
@@ -187,8 +188,10 @@ const paletteCommands = computed<PaletteCmd[]>(() => [
   { label: '> Study Sessions', run: () => { store.openInArea2('StudyHub', { query: 'sessions', label: store.t('Sessions') }, true) } },
   { label: '> Passage Overview', run: () => { store.openInArea2('MultiTool', { query: 'Passage Overview', label: store.t('Passage Overview') }, true) } },
   { label: '> Add Verse Note', run: () => { const here = store.currentBCV; store.focusNotes(noteTabPayload('VerseNote', here, store.bookName(here.b), store.t(toolLabel.VerseNote))) } },
-  { label: '> AccordBible Agents', run: () => { store.openInArea2('Agents', { label: store.t('AccordBible Agents') }, true) } },
+  { label: '> Chat', run: () => { store.openInArea2('Chat', { label: store.t('Chat') }, true) } },
+  { label: '> Agents', run: () => { store.openInArea2('Agents', { label: store.t('Agents') }, true) } },
   { label: '> Keyboard Shortcuts', run: () => { store.shortcutsDialogOpen = true } },
+  { label: '> Print', run: () => { const layout = store.settings.layout || 2; printActiveArea(layout === 1 ? 'bible' : layout === 3 ? 'tool' : 'both', { bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'), tool: store.activeTab2 ? store.tabCaption(store.activeTab2) : store.t('Tools') }) } },
   { label: '> Rescan Data', run: () => { void store.rescanResources() } },
 ])
 
@@ -354,10 +357,10 @@ async function run() {
       text.value = ''
       return
     }
-    if (lower === '.print' || lower === '.share') {
+    if (lower === '.print') {
       const layout = store.settings.layout || 2
       const scope = layout === 1 ? 'bible' : layout === 3 ? 'tool' : 'both'
-      void shareActiveArea(scope, {
+      printActiveArea(scope, {
         bible: store.activeTab1 ? store.tabCaption(store.activeTab1) : store.t('Bible'),
         tool: store.activeTab2 ? store.tabCaption(store.activeTab2) : store.t('Tools'),
       })
