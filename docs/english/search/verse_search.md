@@ -13,7 +13,7 @@ Search across **one or multiple Bible translations** simultaneously with **Verse
 2. **Choose a Search Mode**:
    - **Literal (`1`)**: Exact phrase or word matching.
    - **Regex (`2`)**: Full regular expression pattern matching for advanced scholars.
-   - **Smart (`3`)**: Flexible / fuzzy matching that handles spelling variations and multi-word concepts.
+   - **Smart (`3`)**: Flexible / fuzzy matching that handles spelling variations, multi-word concepts, and `ABHL`/`ABGL`/Strong's IDs (`ABHL7767`, `ABGL26`, `H2617`, `G26`).
 3. **Enter Your Query**:
    - Type words, phrases, or verse references (autocomplete suggests book names across languages).
    - Tap **History (`history`)** to recall or clear recent searches, or press **Arrow Up** to restore your last query.

@@ -9,7 +9,7 @@ AccordBible offers **five distinct original-language Bible modes** built on the 
 | Code | Name | Best For |
 |---|---|---|
 | **`AHGB`** | **Original Reader Bible** | Fluent or intermediate reading of unencumbered Hebrew (`RTL`) and Greek (`LTR`) text with instant hover help |
-| **`AHGB-Int`** | **Original Interlinear Bible** | Word-by-word beginners' and exegetical study showing manuscript form, lexeme, Strong's link, and gloss |
+| **`AHGB-Int`** | **Original Interlinear Bible** | Word-by-word beginners' and exegetical study showing manuscript form, lexeme, `ABHL`/`ABGL` & Strong's link, and gloss |
 | **`AHGB-Par`** | **Original Parallel Bible** | Comparing original clauses directly against 2 OT + 2 NT English/Chinese translations side by side |
 | **`AHGB-Dis`** | **Original Discourse Bible** | Tracing syntax, main verbs, and embedded speech/quotations in discourse analysis |
 | **`AHGB-Lin`** | **Original Linguistic Bible** | Interactive clause-level (`c1` / `°°`) highlighting for grammatical and structural diagramming |
@@ -26,9 +26,12 @@ AccordBible offers **five distinct original-language Bible modes** built on the 
 - Displays clean **BHS5 Hebrew** (Right-to-Left) and **OGNT Greek** (Left-to-Right) without interlinear clutter.
 - Ideal when you want to read the biblical languages naturally while keeping hover tooltips and audio one mouse-over away.
 
-### 2. `AHGB-Int` — Original Interlinear Bible
-- Aligns every Hebrew or Greek word with its **lexeme**, **Strong's number link**, and **interlinear gloss**.
-- **Study impact**: Lets readers with zero or partial Hebrew/Greek training trace exact word choices, repeated roots, and word order differences behind English/Chinese translations.
+### 2. `AHGB-Int`, `ARLXX-Int` & `ARLXX-Int-a` — Custom Two-Layer Interlinear Bibles
+- Every word card displays two dynamically injected layers backed by `morphology.sqlite` / `morphologyLXX.sqlite`:
+  - **Upper (`Interlinear`) layer:** `Interlinear` / `Interlinear_TC` / `Interlinear_SC` (empty rows fall back to `Gloss` / `Gloss_TC` / `Gloss_SC`).
+  - **Lower (`Translation`) layer:** `Translation` / `Translation_TC` / `Translation_SC` (empty rows display `-`).
+- **Mix languages freely:** Configure **Interlinear (`-Int`) Upper Line** (`int_interlinear_lang`) and **Lower Line** (`int_translation_lang`) independently in **Settings** (`English`, `繁體中文`, `简体中文`, or `Hide`), or switch them live using the **`layers`** icon menu on any `-Int` Bible tab toolbar. Changes reload immediately across open `-Int` tabs (and `Verses` search results).
+- **Study impact**: Lets readers with zero or partial Hebrew/Greek training mix English/Chinese interlinear glosses and contextual translations (or hide either line for a compact 1-line card).
 
 ### 3. `AHGB-Par` — Original Parallel Bible
 - Displays the original clause alongside **two Old Testament** (`opb_ot_trans1`, `opb_ot_trans2`, default `KJV` & `NET`) and **two New Testament** (`opb_nt_trans1`, `opb_nt_trans2`, default `KJV` & `NET`) translations configurable in Settings.
@@ -52,10 +55,10 @@ Across all five original-language modes:
 1. **Instant Hover Tooltips** (toggleable in Settings):
    - Hover over (or click) any Hebrew or Greek word (`wh`, `w`, or `wl` in LXX/ABT-LXX) to see:
      - **Manuscript form** with transliteration and pronunciation
-     - **Lexical / lemma form** and Strong's / `ABGL` number
+     - **Lexical / lemma form** with primary `ABHL` / `ABGL` ID (and Strong's cross-reference)
      - **Full morphological parsing** (part of speech, tense/voice/mood, case/number/gender, Hebrew stem/binyan, etc.)
      - **Interlinear gloss** and concise lexicon definition
-   - Click the manuscript word or lemma inside the tooltip to open full entries in **Lexicons** (`ABHL` or `ABGL`) or **Word Morphology** search.
+   - Click the **Word Study** icon (`insights`) or any `ABHL`/`ABGL`/Strong's link inside the tooltip — or click a word directly in **Discourse** (`AHGB-Dis`) or tagged original text — to open **Word Study** or **Lexicons** (`ABHL` / `ABGL` preferred first, with Strong's `H`/`G` fallback). Hovering `ABHL`/`ABGL` lexicon links also shows instant tooltips.
 
 2. **Word & Lexeme Audio**:
    - Play **BHS5** (Hebrew), **OGNT** (Greek NT), and **LXX / LXX-a** (Greek Septuagint) pronunciation audio directly from the tooltip for both the inflected manuscript form and the dictionary lemma form.
@@ -63,7 +66,7 @@ Across all five original-language modes:
 3. **Mutual Highlighting**:
    - Hovering over a word in an original-language pane highlights:
      - The **clause** it belongs to,
-     - **Matching Strong's / `L70...` lexical occurrences** across parallel panes (including `LXX`, `LXX-int`, and `ABT-LXX`), and
+     - **Matching `ABHL` / `ABGL` / Strong's lexical occurrences** across parallel panes (including `ARLXX`, `ARLXX-Int`, and `ABT-LXX`), and
      - The **focal word** itself—making it effortless to spot repeated vocabulary and parallel structures across a chapter.
 
 4. **Hebrew and Septuagint pairs**:
@@ -81,7 +84,7 @@ Across all five original-language modes:
 
 ## Reverse Interlinear on these readers
 
-With **Reverse Interlinear** on, AHGB shows the `Translation` gloss from `morphology.sqlite` after each Hebrew or Greek word. ARLXX and ARLXX-a show `RefinedTranslation` from `morphologyLXX.sqlite`. The gloss is a superscript. **Larger Interlinear** makes it the same size as the original word, after a space. A word whose gloss is empty, such as אֵת or ὁ, stays plain. AHGB-Int, AHGB-Par, AHGB-Dis, AHGB-Lin, and the Septuagint interlinear and parallel editions are not changed by this switch.
+With **Reverse Interlinear** on, AHGB shows the `Translation` gloss from `morphology.sqlite` after each Hebrew or Greek word. ARLXX and ARLXX-a show `Translation` from `morphologyLXX.sqlite`. The gloss is a superscript. **Larger Interlinear** makes it the same size as the original word, after a space. A word whose gloss is empty, such as אֵת or ὁ, stays plain. AHGB-Int, AHGB-Par, AHGB-Dis, AHGB-Lin, and the Septuagint interlinear and parallel editions are not changed by this switch.
 
 In ARLXX-Par and ARLXX-Par-a, a word marked `cl` and the clause panel with the same number highlight together.
 

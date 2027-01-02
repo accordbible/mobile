@@ -9,7 +9,7 @@
 | 代碼 | 名稱 | 最適用情境 |
 |---|---|---|
 | **`AHGB`** | **原文閱讀聖經 (Original Reader Bible)** | 具備基礎或進階原文能力者，閱讀純淨的希伯來文（`RTL`）與希臘文（`LTR`）並享有即時懸停提示 |
-| **`AHGB-Int`** | **原文逐字直譯聖經 (Original Interlinear Bible)** | 初學者與逐詞釋經，同時顯示原文寫法、詞根、Strong's 連結與直譯詞義 |
+| **`AHGB-Int`** | **原文逐字直譯聖經 (Original Interlinear Bible)** | 初學者與逐詞釋經，同時顯示原文寫法、詞根、`ABHL`/`ABGL` 與 Strong's 連結及直譯詞義 |
 | **`AHGB-Par`** | **原文平行聖經 (Original Parallel Bible)** | 將原文子句與 2 部舊約＋2 部新約中英文譯本直接並排對照 |
 | **`AHGB-Dis`** | **原物語篇分析聖經 (Original Discourse Bible)** | 在語篇分析中追蹤句法、主要動詞與引語／對話結構 |
 | **`AHGB-Lin`** | **原文語言學聖經 (Original Linguistic Bible)** | 互動式子句（`c1` / `°°`）高亮，適合文法與結構圖解 |
@@ -52,10 +52,10 @@
 1. **即時懸停提示**（可在設定中開關）：
    - 將滑鼠移至（或點擊）任何希伯來文或希臘文單詞（包含 `wh`、`w` 及 LXX／ABT-LXX 的 `wl`），即可查看：
      - **寫本原形**與音譯、發音
-     - **詞典原形（Lemma）**與 Strong's / `ABGL` 編號
+     - **詞典原形（Lemma）**與主要 `ABHL` / `ABGL` 編號（及 Strong's 對應編號）
      - **完整形態學解析**（詞性、時態／語態／語氣、格／數／性、希伯來文字幹 Binyan 等）
      - **逐字直譯**與簡明詞典釋義
-   - 點擊提示框中的單詞或詞根，即可在**原文詞典**（`ABHL` 或 `ABGL`）或**單詞形態學分析**中開啟完整條目。
+   - 點擊提示框中的**原文字詞研經**圖示（`insights`）或 `ABHL`/`ABGL`/Strong's 連結（或直接點擊 `AHGB-Dis` 語篇與原文標記單詞），即可開啟**原文字詞研經**或**原文詞典**（優先採用 `ABHL`/`ABGL` 編號，再回退至 Strong's `H`/`G`）。滑鼠懸停於 `ABHL`/`ABGL` 詞典連結時也會即時顯示詞典提示。
 
 2. **單詞與詞根發音語音**：
    - 直接在提示框內播放 **BHS5**（希伯來文）、**OGNT**（希臘文新約）與 **LXX / LXX-a**（希臘文七十士譯本）的寫本原形與詞根發音。
@@ -63,7 +63,7 @@
 3. **雙向聯動高亮**：
    - 在原文窗格懸停於某個單詞時，系統會同步高亮：
      - 該單詞所屬的**子句**、
-     - 平行窗格中**相同 Strong's／`L70...` 詞根的出現位置**（含 `LXX`、`LXX-int` 與 `ABT-LXX`），以及
+     - 平行窗格中**相同 `ABHL`／`ABGL`／Strong's 詞根的出現位置**（含 `ARLXX`、`ARLXX-Int` 與 `ABT-LXX`），以及
      - **焦點單詞**本身——讓整章中的重複詞彙與平行結構一覽無遺。
 
 4. **希伯來文與七十士譯本的對應**：
@@ -81,6 +81,6 @@
 
 ## 這些讀本上的反向逐詞對照
 
-開啟**反向逐詞對照**後，AHGB 在每個希伯來文或希臘文單詞後顯示 `morphology.sqlite` 的 `Translation` 釋義。ARLXX 和 ARLXX-a 顯示 `morphologyLXX.sqlite` 的 `RefinedTranslation`。釋義是上標。**較大逐詞對照**會讓釋義與原文單詞同樣大小，並跟在一個空格之後。釋義是空白的詞，例如 אֵת 或 ὁ，保持原樣。AHGB-Int、AHGB-Par、AHGB-Dis、AHGB-Lin，以及七十士譯本的逐詞對照和平行本，不受這個開關影響。
+開啟**反向逐詞對照**後，AHGB 在每個希伯來文或希臘文單詞後顯示 `morphology.sqlite` 的 `Translation` 釋義。ARLXX 和 ARLXX-a 顯示 `morphologyLXX.sqlite` 的 `Translation`。釋義是上標。**較大逐詞對照**會讓釋義與原文單詞同樣大小，並跟在一個空格之後。釋義是空白的詞，例如 אֵת 或 ὁ，保持原樣。AHGB-Int、AHGB-Par、AHGB-Dis、AHGB-Lin，以及七十士譯本的逐詞對照和平行本，不受這個開關影響。
 
 在 ARLXX-Par 和 ARLXX-Par-a 裡，標成 `cl` 的單詞會和同一個編號的子句欄一起高亮。

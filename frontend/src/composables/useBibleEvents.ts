@@ -96,7 +96,8 @@ function openDiscourseLexicon(wordKey: string) {
   const root = clickRoot?.root || document
   const id = `w${String(wordKey).replace(/\D/g, '')}`
   const el = root.querySelector(`#${id}`)
-  const strong = (el?.getAttribute('class') || '').split(/\s+/).find((token) => /^[HG]\d+$/.test(token))
+  const classes = (el?.getAttribute('class') || '').split(/\s+/)
+  const strong = classes.find((token) => /^(ABHL|ABGL)\d+$/i.test(token)) || classes.find((token) => /^[HG]\d+$/.test(token))
   if (!strong) return
   const app = useAppStore()
   app.openInArea2('Lexicons', { query: strong, label: `${app.t('Lexicon')}: ${strong}` }, true)
@@ -109,7 +110,11 @@ function areaOf(el: Element | null): 'bible' | 'tool' | '' {
 }
 
 function cleanSelection(raw: string) {
-  return raw.replace(/\s+/g, ' ').trim().slice(0, 4000)
+  return raw
+    .replace(/[\u24B6-\u24E9\u2690\u2691\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 4000)
 }
 
 function usableSearchText(text: string) {
@@ -119,7 +124,7 @@ function usableSearchText(text: string) {
   return true
 }
 
-function currentPick(): { area: 'bible' | 'tool' | ''; text: string } {
+function currentPick(): { area: 'bible' | 'tool' | ''; text: string; fromEditable: boolean } {
   const field = document.activeElement
   const quoteField = field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type !== 'checkbox' && field.type !== 'radio' && field.type !== 'button' && field.type !== 'range')
   if (quoteField && !field.closest('.q-select')) {
@@ -127,21 +132,27 @@ function currentPick(): { area: 'bible' | 'tool' | ''; text: string } {
     const end = field.selectionEnd ?? 0
     if (end > start) {
       const text = cleanSelection(field.value.slice(start, end))
-      if (text) return { area: areaOf(field), text }
+      if (text) return { area: areaOf(field), text, fromEditable: true }
     }
   }
   const sel = window.getSelection()
-  if (!sel || sel.isCollapsed || !sel.rangeCount) return { area: '', text: '' }
-  const node = sel.anchorNode
-  const el = node instanceof Element ? node : node?.parentElement
-  if (!el || el.closest('button, .q-btn, .q-tab, .q-menu, .q-toolbar')) return { area: '', text: '' }
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return { area: '', text: '', fromEditable: false }
+  const anchorEl = sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement || null
+  const focusEl = sel.focusNode instanceof Element ? sel.focusNode : sel.focusNode?.parentElement || null
+  const common = sel.getRangeAt(0).commonAncestorContainer
+  const commonEl = common instanceof Element ? common : common?.parentElement || null
+  const el = anchorEl || focusEl || commonEl
+  if (!el || el.closest('button, .q-btn, .q-tab, .q-menu, .q-toolbar')) return { area: '', text: '', fromEditable: false }
+  const fromEditable = !!(el.closest('input, textarea, [contenteditable="true"], [contenteditable=""]'))
   const text = cleanSelection(sel.toString())
-  if (!text) return { area: '', text: '' }
-  return { area: areaOf(el), text }
+  if (!text) return { area: '', text: '', fromEditable: false }
+  const area = areaOf(anchorEl) || areaOf(focusEl) || areaOf(commonEl)
+  return { area, text, fromEditable }
 }
 
 export const hasWordSelection = ref(false)
 export const selectionVersion = ref(0)
+export const selectionInEditable = ref(false)
 
 function updateSelectionFlag() {
   hasWordSelection.value = !!(usableSearchText(biblePick) || usableSearchText(toolPick))
@@ -180,6 +191,7 @@ function liveSelectionBCV(): { b: number; c: number; v: number } | null {
 function rememberSelection() {
   const live = currentPick()
   if (live.text) {
+    selectionInEditable.value = live.fromEditable
     const bcv = liveSelectionBCV()
     const changed = live.text !== lastSelection || (live.area !== '' && live.area !== lastLiveArea) || !hasWordSelection.value
     if (live.area === 'bible') {
@@ -192,12 +204,13 @@ function rememberSelection() {
     if (live.area) lastLiveArea = live.area
     lastSelection = live.text
     updateSelectionFlag()
-    if (changed && hasWordSelection.value) {
+    if (changed && hasWordSelection.value && !live.fromEditable) {
       selectionVersion.value++
       selectionBumpedThisGesture = true
     }
     return
   }
+  selectionInEditable.value = false
   // The click that opens a menu collapses the highlight. Keep the text
   // from each pane, and forget a pane only when the click landed in it.
   if (pointerDown) {
@@ -382,13 +395,13 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   }
   const onPointerEnd = (isCancel = false) => {
     if (pointerEndTimer !== null) window.clearTimeout(pointerEndTimer)
-    const startedInPane = downArea !== ''
     pointerEndTimer = window.setTimeout(() => {
       pointerDown = false
       pointerEndTimer = null
-      if (!isCancel && startedInPane && !selectionBumpedThisGesture) {
+      if (!isCancel && !selectionBumpedThisGesture) {
         const live = currentPick()
-        if (live.text && usableSearchText(live.text)) {
+        selectionInEditable.value = live.fromEditable
+        if (live.text && usableSearchText(live.text) && !live.fromEditable) {
           const bcv = liveSelectionBCV()
           if (live.area === 'bible') {
             biblePick = live.text
@@ -406,7 +419,7 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
           }
         }
       }
-    }, 120)
+    }, 100)
   }
 
   document.addEventListener('touchstart', (ev) => {
@@ -428,6 +441,16 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   document.addEventListener('touchend', rememberSelection, { passive: true })
   document.addEventListener('keyup', rememberSelection)
   document.addEventListener('select', rememberSelection, true)
+  document.addEventListener('pointerover', (ev) => {
+    const target = ev.target as Element | null
+    const label = target?.closest?.('.bm-entry-list .q-item__label') as HTMLElement | null
+    if (!label) return
+    const text = (label.textContent || '').trim()
+    if (!text) return
+    const overflowed = label.scrollWidth > label.clientWidth + 1 || label.scrollHeight > label.clientHeight + 1
+    if (overflowed) label.title = text
+    else if (label.title === text) label.removeAttribute('title')
+  }, { passive: true })
 
   document.addEventListener('click', (ev) => {
     const target = ev.target as Element | null
@@ -441,7 +464,8 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
     if (layer) {
       const block = layer.closest('.int, div.w, div.bhw')
       const word = block?.querySelector('wform heb[id], wform grk[id], wform kgrk[id]')
-      const strong = (word?.getAttribute('class') || '').split(/\s+/).find((token) => /^[HG]\d+$/.test(token))
+      const wordClasses = (word?.getAttribute('class') || '').split(/\s+/)
+      const strong = wordClasses.find((token) => /^(ABHL|ABGL)\d+$/i.test(token)) || wordClasses.find((token) => /^[HG]\d+$/.test(token))
       if (strong) {
         ev.preventDefault()
         ev.stopPropagation()
@@ -573,6 +597,14 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
         }, true)
         break
       }
+      case 'wordstudy': {
+        const id = lexiconId(String(args[0] || ''))
+        if (id) {
+          hideTooltip()
+          store.openInArea2('WordStudy', { query: id, label: `${store.t('Word Study')}: ${id}` }, true)
+        }
+        break
+      }
       case 'exlbl':
       case 'exlbp':
       case 'exlbt':
@@ -688,6 +720,7 @@ export function setupGlobalBibleEvents(onVerseContextMenu?: (b: number, c: numbe
   w.luV = (v: number) => window.emitEvent?.('luV', [v])
   w.luV1 = (v: number) => window.emitEvent?.('luV', [v])
   w.luV2 = (v: number) => window.emitEvent?.('luV', [v])
+  w.wordstudy = (s: string) => window.emitEvent?.('wordstudy', [s])
   w.lex = (s: string) => window.emitEvent?.('lex', [s])
   w.gk = (s: string) => window.emitEvent?.('gk', [s])
   w.bdbid = (s: string) => window.emitEvent?.('bdbid', [s])

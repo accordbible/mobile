@@ -420,9 +420,9 @@ func (a *App) GetReverseInterlinear(bible string, book, chapter int) []db.RevGlo
 		}
 		return glossOrEmpty(db.ReverseInterlinearGlosses(a.cfg.ResolveDB("morphology.sqlite", custom), book, chapter, prefix, "Translation", ""))
 	case "ARLXX":
-		return glossOrEmpty(db.ReverseInterlinearGlosses(a.cfg.ResolveDB("morphologyLXX.sqlite", custom), book, chapter, "wl", "RefinedTranslation", "main"))
+		return glossOrEmpty(db.ReverseInterlinearGlosses(a.cfg.ResolveDB("morphologyLXX.sqlite", custom), book, chapter, "wl", "Translation", "main"))
 	case "ARLXX-a":
-		return glossOrEmpty(db.ReverseInterlinearGlosses(a.cfg.ResolveDB("morphologyLXX.sqlite", custom), book, chapter, "wl", "RefinedTranslation", "alternate"))
+		return glossOrEmpty(db.ReverseInterlinearGlosses(a.cfg.ResolveDB("morphologyLXX.sqlite", custom), book, chapter, "wl", "Translation", "alternate"))
 	}
 	if !a.reverseInterlinearBible(bible) {
 		return []db.RevGloss{}
@@ -523,6 +523,11 @@ func (a *App) fillChapterTranslations(bible string, b, c int, content string) st
 			}
 		}
 		content = db.InjectLXXParallelClauses(content, a.cfg.GetLXXClausePath(t1), a.cfg.GetLXXClausePath(t2), b, c)
+	}
+	if strings.Contains(content, "{{I:") || strings.Contains(content, "{{T:") {
+		morphPath := a.cfg.ResolveDB("morphology.sqlite", custom)
+		lxxPath := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
+		content = db.InjectInterlinearChapter(content, bible, morphPath, lxxPath, b, c, s.IntInterlinearLang, s.IntTranslationLang)
 	}
 	return content
 }
@@ -671,15 +676,20 @@ func (a *App) WarmOriginalLookup() {
 	db.WarmOriginalIndex(morphPath, lxxPath)
 }
 
-// GetWordStudy builds a comprehensive original-language Word Study report for a Strong's/Lexical ID or Hebrew/Greek word.
+// GetWordStudy builds a comprehensive original-language Word Study report using the current UI language.
 func (a *App) GetWordStudy(query string) db.WordStudyReport {
+	return a.GetWordStudyLang(query, a.cfg.GetSettings().UiLanguage)
+}
+
+// GetWordStudyLang builds a trilingual Word Study report in the requested language ("en", "tc", or "sc").
+func (a *App) GetWordStudyLang(query, lang string) db.WordStudyReport {
 	custom := a.cfg.IsCustomAuthorized()
 	morphPath := a.cfg.ResolveDB("morphology.sqlite", custom)
 	lxxPath := a.cfg.ResolveDB("morphologyLXX.sqlite", custom)
 	mapPath := a.cfg.ResolveDB("mapping_BHSA_LXX.sqlite", custom)
-	rep, err := db.GetWordStudy(morphPath, lxxPath, mapPath, query)
+	rep, err := db.GetWordStudyLang(morphPath, lxxPath, mapPath, query, lang)
 	if err != nil {
-		return db.WordStudyReport{Query: strings.TrimSpace(query)}
+		return db.WordStudyReport{Query: strings.TrimSpace(query), Lang: lang}
 	}
 	return rep
 }
@@ -922,12 +932,17 @@ func (a *App) searchBible(query string, bibles []string, bookFilter []int, mode 
 		refs, _ := db.MorphologyRefsIn(morphDB, query, bookFilter, 0, 0, source)
 		resp := db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
 		db.AttachMorphologyHits(&resp, morphDB, query, source)
+		resp.Results = db.InjectInterlinearSearchResults(resp.Results, a.cfg.ResolveDB("morphology.sqlite", custom), a.cfg.ResolveDB("morphologyLXX.sqlite", custom), s.IntInterlinearLang, s.IntTranslationLang)
 		return resp
 	}
 	if refs, ok, _ := db.ABEIndexEntryRefs(a.cfg.DataDir, query, 0); ok {
-		return db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
+		resp := db.LoadIndexedVerses(paths, refs, s.UiLanguage, limit)
+		resp.Results = db.InjectInterlinearSearchResults(resp.Results, a.cfg.ResolveDB("morphology.sqlite", custom), a.cfg.ResolveDB("morphologyLXX.sqlite", custom), s.IntInterlinearLang, s.IntTranslationLang)
+		return resp
 	}
-	return db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, a.lookupDBPath("english.sqlite"), nil)
+	resp := db.SearchBibleContent(query, paths, bookFilter, mode, s.TopSimilarVerses, caseSensitive, limit, s.UiLanguage, true, a.lookupDBPath("english.sqlite"), nil)
+	resp.Results = db.InjectInterlinearSearchResults(resp.Results, a.cfg.ResolveDB("morphology.sqlite", custom), a.cfg.ResolveDB("morphologyLXX.sqlite", custom), s.IntInterlinearLang, s.IntTranslationLang)
+	return resp
 }
 
 // --- Tooltips ---

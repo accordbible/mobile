@@ -5,7 +5,7 @@
 ## SQLite 连接池与内存查询（`internal/db/`）
 
 - `internal/db/pool.go` 管理 `~/accordbible/data/` 与 `~/accordbible/data_custom/` 下 `.bible`、`.commentary`、`.lexicon`、`.book`、`.clause`、`morphology.sqlite`、`images.sqlite` 与 `vectors/*.db` 的并发读取访问。
-- `internal/db/tooltips.go` 提供 2 毫秒内的内存查询，支持希伯来文／希腊文形态学与 Strong's 词典。
+- `internal/db/tooltips.go` 提供 2 毫秒内的内存查询，支持希伯来文／希腊文形态学与 `ABHL`／`ABGL`／Strong's 词典（含 `wordstudy` 链接与 `ABHL`/`ABGL` 悬停词典提示）。
 - `internal/db/vectors.go` 在执行语义搜索时，对本地向量嵌入执行余弦相似度排序。
 
 ---
@@ -65,3 +65,35 @@
 
 > [!NOTE]
 > 组织管理员需在 **Organization Settings → Personal access tokens → Settings** 中允许使用 Fine-grained PAT。将成员移出组织后，其令牌将立即失去后续下载权限。
+
+- `internal/db/interlinear.go` 依 `int_interlinear_lang`／`int_translation_lang`（`en`、`tc`、`sc`、`off`）动态注入 `AHGB-Int.bible`、`ARLXX-Int.bible`、`ARLXX-Int-a.bible`（`Bible` 与 `Verses` 数据表）的 `{{I:<id>}}`（上层：`Interlinear*` → `Gloss*`）与 `{{T:<id>}}`（下层：`Translation*` → `-`）占位符。
+
+---
+
+## 2.2 版数据库结构变更与退役文件
+
+### 保留但有重大结构／格式变更
+- **`morphology.sqlite`**：`LexicalEntry` 统一为单一**无尾随逗号**的 `ABHL`/`ABGL` 编号（退役 `E*`/`L*` 编号），统一九个三语字段（`Gloss`、`Interlinear`、`Translation`、`Gloss_TC`、`Interlinear_TC`、`Translation_TC`、`Gloss_SC`、`Interlinear_SC`、`Translation_SC`），并新增 `idx_lexical` 与 `idx_bcv` 索引。
+- **`morphologyLXX.sqlite`**：`LexicalEntry` 统一为无逗号 `ABGL` 编号，`RefinedTranslation` 更名为 `Translation`、`InterlinearChinese` 更名为 `Interlinear_TC` 以对齐九个三语字段，原文字词研经仅统计 `Source = 'main'`。
+- **`original/AHGB-Int.bible`、`original/ARLXX-Int.bible`、`original/ARLXX-Int-a.bible`**：`Bible` 与 `Verses` 数据表改为双层动态占位符（`{{I:<tagId>}}` 与 `{{T:<tagId>}}`），运行时依 `int_interlinear_lang`／`int_translation_lang` 动态注入并已完成 `VACUUM`。
+- **`mapping_BHSA_LXX.sqlite`**：新增节层级 `verse_divergence` 索引（24,502 条旧约对应）。
+- **`lookup/english.sqlite`**：整合 WordNet（OEWN Plus）与 3,079 条三语圣经人名／地名（`bible_names`、`bible_name_aliases`）。
+
+### 更名并重建（`ABHL`／`ABGL` 词形与书卷索引）
+- `ConcordanceMorphology.lexicon` → **`lexicons/Forms.lexicon`**
+- `ConcordanceMorphologyLXX.lexicon` → **`lexicons/FormsLXX.lexicon`**
+- `ConcordanceBook.lexicon` → **`lexicons/Books.lexicon`**
+- `ConcordanceBookLXX.lexicon` → **`lexicons/BooksLXX.lexicon`**
+
+### 新增／整合数据库
+- **`lexicons/ABHL*.lexicon` 与 `lexicons/ABGL*.lexicon`**：主要三语希伯来文／希腊文词典（英／繁／简）。
+- **`encyclopedia/ABE*.data` 与 `encyclopedia/abe_index.sqlite`**：统一百科全书、v7 地点／地图／旅程、人物／关系图、范围索引与 60 篇精选主题。
+- **`collections.sqlite`**：整合福音合参、平行经文、应许、104 处新约引旧约、273 份圣经清单与 5,722 处直接引语。
+- **`infographics.sqlite`**、**`atlas.sqlite`**、**`chronology.sqlite`**、**`study_titles.sqlite`**、**`lookup/chinese.sqlite`**，以及核心下载 **`bibles/ABT-LXX.bible`**。
+
+### 已退役旧文件（不再使用）
+- `lexicons/Morphology.lexicon`、`lexicons/MorphologyLXX.lexicon`
+- `lexicons/ConcordanceMorphology*.lexicon`、`lexicons/ConcordanceBook*.lexicon`
+- `collections3.sqlite`
+- `indexes2.sqlite`、`data/dictionary.data`、`data/encyclopedia.data`、`data/exlb3.data`、`data/biblePeople.data`
+- `vectors/*.db`

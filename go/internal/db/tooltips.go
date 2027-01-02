@@ -22,8 +22,8 @@ type TooltipData struct {
 
 var (
 	morphWordIDRe     = regexp.MustCompile(`^(wh|wl|w)[0-9]+$`)
-	strongWordRe      = regexp.MustCompile(`^(H|G)[0-9]`)
-	studyEventFns     = `bdbid|bdbeid|bdagid|halotid|chalotid|lsjid|lex|gk|cr|bcv|bn|note|luV1|luV2|luV|luW|bibleDict|encyclopedia|exlbl|exlbp|exlbt|website|searchLexicalEntry|searchWord|searchEntry|promise|harmony`
+	strongWordRe      = regexp.MustCompile(`^(ABHL|ABGL|H|G)[0-9]`)
+	studyEventFns     = `bdbid|bdbeid|bdagid|halotid|chalotid|lsjid|lex|gk|cr|bcv|bn|note|luV1|luV2|luV|luW|bibleDict|encyclopedia|exlbl|exlbp|exlbt|website|searchLexicalEntry|searchWord|searchEntry|promise|harmony|wordstudy`
 	eventLink1Re      = regexp.MustCompile(`(onclick|ondblclick)="(` + studyEventFns + `)\((.*?)\)"`)
 	eventLink2Re      = regexp.MustCompile(`(onclick|ondblclick)='(` + studyEventFns + `)\((.*?)\)'`)
 	searchModuleRefRe = regexp.MustCompile(`<ref onclick="(?:searchDict|searchEncyc)\('(?:[^']*)'\)">(.*?)</ref>`)
@@ -69,7 +69,7 @@ func GetTooltipDataWithLXX(
 	if strongWordRe.MatchString(word) {
 		lexPath := greekLexPath
 		lexName := greekLexName
-		if strings.HasPrefix(word, "H") {
+		if strings.HasPrefix(word, "ABHL") || strings.HasPrefix(word, "H") {
 			lexPath = hebrewLexPath
 			lexName = hebrewLexName
 		}
@@ -137,8 +137,6 @@ func getMorphologyTooltip(word, morphDBPath string, availableLexicons map[string
 		transExpr = "COALESCE(Translation, '')"
 	case present["LiteralTranslation"]:
 		transExpr = "COALESCE(LiteralTranslation, '')"
-	case present["RefinedTranslation"]:
-		transExpr = "COALESCE(RefinedTranslation, '')"
 	}
 	baseCols := "WordID, Book, Chapter, Verse, COALESCE(Word, ''), COALESCE(LexicalEntry, ''), COALESCE(MorphologyCode, ''), COALESCE(Morphology, ''), COALESCE(Lexeme, ''), COALESCE(Transliteration, ''), COALESCE(Pronunciation, ''), COALESCE(Interlinear, ''), " + transExpr
 	cols := baseCols
@@ -292,7 +290,8 @@ func lexiconLinkLines(lexicalEntry string, extraMap map[string]string, available
 		for _, e := range lexEntries {
 			links = append(links, fmt.Sprintf(`<ref onclick="emitEvent('wd', ['%s']); return false;">%s</ref>`, e, e))
 		}
-		extraLines = append(extraLines, strings.Join(links, ", "))
+		ws := fmt.Sprintf(`<ref class="bm-ws-icon-btn" title="Word Study" aria-label="Word Study" onclick="emitEvent('wordstudy', ['%s']); return false;"><i class="material-icons" style="font-size:1.05em;">insights</i></ref>`, lexEntries[0])
+		extraLines = append(extraLines, ws+" "+strings.Join(links, ", "))
 	}
 	if len(estrongEntries) > 0 {
 		var links []string

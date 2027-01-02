@@ -54,7 +54,8 @@ Complete **user and developer documentation** for **AccordBible Mobile** (Androi
 - [Notes, Notepad & Google Drive Sync](tools/tool_notes_notepad.md)
 - [Study Hub](tools/tool_study_hub.md) — Highlights, `#tags`, SRS memory verses & named study sessions
 - [Multi-Tool Workspace](tools/tool_multi_tool.md) — Configurable 1–5 column dashboard & presets
-- [Word Lookup, Word Study & Offline TTS](tools/tool_word_lookup.md)
+- [Word Study](tools/tool_word_study.md)
+- [Word Lookup & Offline TTS](tools/tool_word_lookup.md)
 - [Bible Maps](tools/tool_maps.md)
 - [Journey Builder](tools/tool_journey.md)
 - [Family Tree & Relationship Graphs](tools/tool_family_graph.md)
